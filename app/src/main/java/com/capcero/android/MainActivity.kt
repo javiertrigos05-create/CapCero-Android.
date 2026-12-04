@@ -228,7 +228,12 @@ private fun CreativeStudio(activity: MainActivity) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     RadioButton(selected = speed == mode, onClick = {
                                         speed = mode; steps = mode.steps.toFloat()
-                                        prefs.edit().putString("speed", mode.name).putInt("steps", mode.steps).apply()
+                                        resolution = when (mode) {
+                                            SpeedMode.FAST -> "384 × 576"
+                                            SpeedMode.BALANCED -> "512 × 768"
+                                            SpeedMode.QUALITY -> "640 × 960"
+                                        }
+                                        prefs.edit().putString("speed", mode.name).putInt("steps", mode.steps).putString("resolution", resolution).apply()
                                     })
                                     Column(Modifier.weight(1f)) {
                                         Text(mode.label, fontWeight = FontWeight.SemiBold)
