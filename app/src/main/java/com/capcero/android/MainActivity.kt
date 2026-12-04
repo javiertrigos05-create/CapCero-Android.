@@ -125,10 +125,10 @@ private fun CreativeStudio(activity: MainActivity) {
                             })
                         })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            QuickTile("❔", "Preguntas\\nde la IA") { tab = AppTab.CREATE }
-                            QuickTile("▥", "Historial de\\nproyectos") { tab = AppTab.VIDEOS }
-                            QuickTile("★", "Aprendizaje\\ninteligente") { tab = AppTab.VIDEOS }
-                            QuickTile("ϟ", "Segundo\\nplano") { tab = AppTab.SETTINGS }
+                            QuickTile("❔", "Preguntas de la IA") { tab = AppTab.CREATE }
+                            QuickTile("▥", "Historial de proyectos") { tab = AppTab.VIDEOS }
+                            QuickTile("★", "Aprendizaje inteligente") { tab = AppTab.VIDEOS }
+                            QuickTile("ϟ", "Segundo plano") { tab = AppTab.SETTINGS }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("◷", color = Violet, style = MaterialTheme.typography.titleLarge)
@@ -241,7 +241,7 @@ private fun CreativeStudio(activity: MainActivity) {
                             Slider(value = steps, onValueChange = { steps = it },
                                 onValueChangeFinished = { prefs.edit().putInt("steps", steps.toInt()).apply() },
                                 valueRange = 8f..30f, steps = 21)
-                            Text("Más pasos pueden mejorar el refinamiento, pero no garantizan una imagen mejor. Aumentan el tiempo de cálculo y pueden elevar el uso de RAM. La resolución actual del motor sigue siendo 512 × 768.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
+                            Text("Más pasos pueden mejorar el refinamiento, pero no garantizan una imagen mejor. Aumentan el tiempo de cálculo y pueden elevar el uso de RAM. La resolución depende del perfil seleccionado.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                             Text("Resolución de imagen", fontWeight = FontWeight.SemiBold)
                             listOf("384 × 576", "512 × 768", "640 × 960").forEach { size ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
