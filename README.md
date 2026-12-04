@@ -1,21 +1,22 @@
-# CapCero Android
+# IA-J-Creative
 
 Aplicación Android nativa para convertir un guion aprobado en un vídeo vertical MP4 con escenas ilustradas mediante generación local de imágenes.
 
 ## Arquitectura actual en desarrollo
 
-- Guion importado desde ChatGPT, Claude u otra fuente.
+- Asistente de guion: la app prepara un encargo y lo comparte con ChatGPT, Claude u otra IA instalada. La IA puede entrevistar al usuario pregunta a pregunta; el guion final se pega y aprueba en la app. No hay conexión API directa ni IA conversacional integrada dentro de la app.
 - Aprobación explícita del guion antes de producir.
 - Selector de dirección visual: cinematográfico, anime, documental, 3D, acuarela y pixel art.
 - Generación de imágenes por escena con Stable Diffusion 1.5 mediante stable-diffusion.cpp (ARM64).
 - Modelo descargado bajo demanda; no se incluye en el APK.
 - Narración española mediante Text-to-Speech del dispositivo cuando hay una voz española instalada.
 - Montaje MP4 con AndroidX Media3 Transformer.
-- Copia del vídeo a la galería del sistema, en Películas/CapCero, y acciones para abrir o compartir.
+- Copia del vídeo a la galería del sistema, en Películas/IA-J-Creative, y acciones para abrir o compartir.
+- Administración del modelo: estado instalado/no instalado, descarga bajo demanda y eliminación del archivo para liberar espacio.
 
 ## Modelo local
 
-La primera integración utiliza un modelo Stable Diffusion 1.5 GGUF alojado por un tercero. La descarga es opcional, de aproximadamente 1,7 GB, y se realiza desde la aplicación. Tras descargarlo, la generación de imágenes se ejecuta en el dispositivo y no necesita una API de inferencia ni una cuenta.
+La primera integración utiliza un modelo Stable Diffusion 1.5 GGUF alojado por un tercero. La descarga es opcional, de aproximadamente 1,7 GB, y se realiza desde la aplicación. Se almacena en el directorio privado de archivos externos de la app (`Android/data/<paquete>/files/Download`). La opción «Desinstalar modelo» elimina ese archivo sin desinstalar IA-J-Creative ni borrar los vídeos exportados. Al desinstalar la aplicación, Android elimina también su almacenamiento privado. Tras descargarlo, la generación de imágenes se ejecuta en el dispositivo y no necesita una API de inferencia ni una cuenta.
 
 El motor nativo se compila para ARM64 con Android NDK y CMake. El backend actual usa CPU; no se anuncia aceleración NPU para dispositivos MediaTek. El tiempo de generación dependerá del móvil, de la memoria disponible y de los pasos de difusión. Se recomienda descargar el modelo mediante Wi-Fi.
 
