@@ -27,10 +27,7 @@ import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
 
-/**
- * Creates a vertical MP4 from script cards and Android's installed Spanish TTS voice.
- * All rendering and export work stays on the device.
- */
+/** Creates a vertical MP4 from script cards and the device's Spanish text-to-speech voice. */
 @UnstableApi
 class VideoGenerator(private val context: Context) {
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -49,7 +46,7 @@ class VideoGenerator(private val context: Context) {
 
         Thread {
             try {
-                onStatus("Preparando escenas…")
+                mainHandler.post { onStatus("Preparando escenas…") }
                 val outputDir = File(
                     context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir,
                     "CapCero"
@@ -58,14 +55,7 @@ class VideoGenerator(private val context: Context) {
                 val sceneFiles = createSceneImages(outputDir, jobId, title.ifBlank { "CapCero" }, script)
                 mainHandler.post { onStatus("Preparando narración…") }
                 createNarrationAndExport(
-                    title.ifBlank { "CapCero" },
-                    script,
-                    sceneFiles,
-                    outputDir,
-                    jobId,
-                    onStatus,
-                    onComplete,
-                    onError
+                    script, sceneFiles, outputDir, jobId, onStatus, onComplete, onError
                 )
             } catch (error: Exception) {
                 mainHandler.post { onError(error.message ?: "No se pudieron preparar las escenas.") }
@@ -73,12 +63,7 @@ class VideoGenerator(private val context: Context) {
         }.start()
     }
 
-    private fun createSceneImages(
-        directory: File,
-        jobId: String,
-        title: String,
-        script: String
-    ): List<File> {
+    private fun createSceneImages(directory: File, jobId: String, title: String, script: String): List<File> {
         val chunks = splitIntoScenes(script)
         return chunks.mapIndexed { index, text ->
             val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
@@ -109,29 +94,21 @@ class VideoGenerator(private val context: Context) {
         return scenes.take(24).ifEmpty { listOf(script.take(350)) }
     }
 
-    private fun drawScene(
-        canvas: Canvas,
-        title: String,
-        body: String,
-        index: Int,
-        total: Int
-    ) {
+    private fun drawScene(canvas: Canvas, title: String, body: String, index: Int, total: Int) {
         val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, 1080f, 1920f,
                 intArrayOf(0xFF101A35.toInt(), 0xFF172B4D.toInt(), 0xFF34214F.toInt()),
-                null,
-                Shader.TileMode.CLAMP
+                null, Shader.TileMode.CLAMP
             )
         }
         canvas.drawRect(0f, 0f, 1080f, 1920f, background)
-
         val accent = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF62D6C8.toInt() }
         canvas.drawRoundRect(RectF(76f, 150f, 94f, 330f), 9f, 9f, accent)
 
         val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF9FB5D5.toInt()
-            textSize =  thirtyTwo
+            textSize = 32f
             letterSpacing = 0.08f
         }
         canvas.drawText("CAPCERO  /  ${index.toString().padStart(2, '0')}", 126f, 210f, small)
@@ -163,14 +140,8 @@ class VideoGenerator(private val context: Context) {
     }
 
     private fun drawWrapped(
-        canvas: Canvas,
-        text: String,
-        paint: Paint,
-        x: Float,
-        startY: Float,
-        maxWidth: Float,
-        lineHeight: Float,
-        maxLines: Int
+        canvas: Canvas, text: String, paint: Paint, x: Float,
+        startY: Float, maxWidth: Float, lineHeight: Float, maxLines: Int
     ) {
         val words = text.split(Regex("\\s+"))
         var line = ""
@@ -184,15 +155,12 @@ class VideoGenerator(private val context: Context) {
                 lines++
                 line = word
                 if (lines >= maxLines) break
-            } else {
-                line = candidate
-            }
+            } else line = candidate
         }
         if (lines < maxLines && line.isNotEmpty()) canvas.drawText(line, x, y, paint)
     }
 
     private fun createNarrationAndExport(
-        title: String,
         script: String,
         sceneFiles: List<File>,
         outputDir: File,
@@ -201,18 +169,19 @@ class VideoGenerator(private val context: Context) {
         onComplete: (File) -> Unit,
         onError: (String) -> Unit
     ) {
-        val tts = TextToSpeech(context) { status ->
+        lateinit var tts: TextToSpeech
+        tts = TextToSpeech(context) { status ->
             if (status != TextToSpeech.SUCCESS) {
                 exportVideo(sceneFiles, null, outputDir, jobId, onStatus, onComplete, onError)
                 return@TextToSpeech
             }
-            val languageResult = ttsLanguage(tts)
-            if (!languageResult) {
+            val language = tts.setLanguage(Locale("es", "ES"))
+            if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts.shutdown()
                 exportVideo(sceneFiles, null, outputDir, jobId, onStatus, onComplete, onError)
                 return@TextToSpeech
             }
-
+            tts.setSpeechRate(1.0f)
             val audioFile = File(outputDir, "${jobId}_voice.wav")
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
@@ -235,28 +204,17 @@ class VideoGenerator(private val context: Context) {
         }
     }
 
-    private fun ttsLanguage(tts: TextToSpeech): Boolean {
-        val result = tts.setLanguage(Locale("es", "ES"))
-        return result != TextToSpeech.LANG_MISSING_DATA &&
-            result != TextToSpeech.LANG_NOT_SUPPORTED
-    }
-
     private fun exportVideo(
-        sceneFiles: List<File>,
-        audioFile: File?,
-        outputDir: File,
-        jobId: String,
-        onStatus: (String) -> Unit,
-        onComplete: (File) -> Unit,
-        onError: (String) -> Unit
+        sceneFiles: List<File>, audioFile: File?, outputDir: File, jobId: String,
+        onStatus: (String) -> Unit, onComplete: (File) -> Unit, onError: (String) -> Unit
     ) {
         mainHandler.post { onStatus("Montando vídeo MP4…") }
         val output = File(outputDir, "CapCero_${jobId.take(8)}.mp4")
         try {
-            val videoItems = sceneFiles.map { image ->
+            val videoItems = sceneFiles.mapIndexed { index, image ->
                 val mediaItem = MediaItem.Builder()
                     .setUri(Uri.fromFile(image))
-                    .setImageDurationMs(4_000)
+                    .setImageDurationMs(4_000L + (index * 250L))
                     .build()
                 EditedMediaItem.Builder(mediaItem).setFrameRate(30).build()
             }
@@ -265,9 +223,7 @@ class VideoGenerator(private val context: Context) {
                 .build()
             val sequences = mutableListOf(videoSequence)
             if (audioFile != null) {
-                val audioItem = EditedMediaItem.Builder(
-                    MediaItem.fromUri(Uri.fromFile(audioFile))
-                ).build()
+                val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(audioFile))).build()
                 sequences.add(EditedMediaItemSequence.withAudioFrom(listOf(audioItem)))
             }
             val composition = Composition.Builder(sequences).build()
@@ -297,9 +253,5 @@ class VideoGenerator(private val context: Context) {
         } catch (error: Exception) {
             mainHandler.post { onError(error.message ?: "Error al montar el vídeo.") }
         }
-    }
-
-    companion object {
-        private const val thirtyTwo = 32f
     }
 }
