@@ -24,6 +24,8 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
+data class GenerationProgress(val percent: Int, val stage: String, val remainingMs: Long?)
+
 enum class VideoStyle(val label: String, val visualPrompt: String) {
     CINEMATIC("Cinematográfico realista", "cinematic photorealistic movie still, natural film lighting, realistic environments, detailed composition"),
     ANIME("Anime", "high quality Japanese anime film frame, expressive character design, hand-painted background, detailed anime illustration"),
@@ -48,7 +50,9 @@ class VideoGenerator(private val context: Context) {
         style: VideoStyle,
         modelFile: File,
         steps: Int = 20,
+        resolution: String = "512 × 768",
         onStatus: (String) -> Unit,
+        onProgress: (GenerationProgress) -> Unit,
         onComplete: (File) -> Unit,
         onError: (String) -> Unit
     ) {
@@ -75,11 +79,18 @@ class VideoGenerator(private val context: Context) {
             try {
                 val scenes = splitIntoScenes(script)
                 if (scenes.isEmpty()) error("No se han podido detectar escenas en el guion.")
+                val dimensions = when (resolution) {
+                    "384 × 576" -> 384 to 576
+                    "640 × 960" -> 640 to 960
+                    else -> 512 to 768
+                }
                 val diffusion = NativeDiffusionGenerator(modelFile)
+                val sceneTimes = mutableListOf<Long>()
                 sceneFiles = scenes.mapIndexed { index, scene ->
+                    val started = System.currentTimeMillis()
                     postStatus(onStatus, "Generando imagen ${index + 1} de ${scenes.size} (${style.label})…")
                     val prompt = buildVisualPrompt(title, scene, style, index, scenes.size)
-                    val bitmap = diffusion.generate(prompt, (prompt.hashCode().toLong() shl 1) xor index.toLong(), steps.coerceIn(8, 30))
+                    val bitmap = diffusion.generate(prompt, (prompt.hashCode().toLong() shl 1) xor index.toLong(), steps.coerceIn(8, 30), dimensions.first, dimensions.second)
                     val file = File(outputDir, "${jobId}_scene_${index + 1}.png")
                     try {
                         FileOutputStream(file).use { stream ->
@@ -90,10 +101,16 @@ class VideoGenerator(private val context: Context) {
                     } finally {
                         bitmap.recycle()
                     }
+                    sceneTimes.add(System.currentTimeMillis() - started)
+                    val done = index + 1
+                    val avg = sceneTimes.average().toLong()
+                    val eta = avg * (scenes.size - done) + avg * 0.35
+                    postProgress(onProgress, GenerationProgress((done * 80f / scenes.size).toInt(), "Imágenes: $done/${scenes.size}", eta))
                     file
                 }
                 postStatus(onStatus, "Imágenes terminadas. Preparando narración…")
-                createNarrationAndExport(script, sceneFiles, outputDir, jobId, onStatus, onComplete, onError)
+                postProgress(onProgress, GenerationProgress(82, "Preparando narración", null))
+                createNarrationAndExport(script, sceneFiles, outputDir, jobId, onStatus, onProgress, onComplete, onError)
             } catch (error: Throwable) {
                 sceneFiles.forEach { it.delete() }
                 postError(onError, error.message ?: "No se pudieron generar las escenas.")
@@ -137,6 +154,7 @@ class VideoGenerator(private val context: Context) {
         outputDir: File,
         jobId: String,
         onStatus: (String) -> Unit,
+        onProgress: (GenerationProgress) -> Unit,
         onComplete: (File) -> Unit,
         onError: (String) -> Unit
     ) {
@@ -147,8 +165,9 @@ class VideoGenerator(private val context: Context) {
         fun exportWithAudio(file: File?) {
             if (!completed.compareAndSet(false, true)) return
             runCatching { tts.shutdown() }
+            postProgress(onProgress, GenerationProgress(85, "Narración lista · exportando vídeo", null))
             exportVideo(sceneFiles, file?.takeIf { it.exists() && it.length() > 0L },
-                outputDir, jobId, onStatus, onComplete, onError)
+                outputDir, jobId, onStatus, onProgress, onComplete, onError)
         }
 
         tts = TextToSpeech(context) { status ->
@@ -181,6 +200,7 @@ class VideoGenerator(private val context: Context) {
         outputDir: File,
         jobId: String,
         onStatus: (String) -> Unit,
+        onProgress: (GenerationProgress) -> Unit,
         onComplete: (File) -> Unit,
         onError: (String) -> Unit
     ) {
@@ -218,11 +238,23 @@ class VideoGenerator(private val context: Context) {
                     sequences.add(audioSequence)
                 }
                 val composition = Composition.Builder(sequences).build()
+                val exportStartedAt = System.currentTimeMillis()
                 val transformer = Transformer.Builder(context)
                     .addListener(object : Transformer.Listener {
+                        override fun onProgress(composition: Composition, progress: Float) {
+                            if (progress in 0f..1f) {
+                                val pct = 85 + (progress * 15f).toInt()
+                                val remaining = if (progress > 0.02f) {
+                                    val elapsed = System.currentTimeMillis() - exportStartedAt
+                                    (elapsed * (1f - progress) / progress).toLong().coerceAtLeast(0L)
+                                } else null
+                                postProgress(onProgress, GenerationProgress(pct.coerceIn(85, 99), "Exportando MP4", remaining))
+                            }
+                        }
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                             sceneFiles.forEach { it.delete() }
                             audioFile?.delete()
+                            postProgress(onProgress, GenerationProgress(100, "Vídeo terminado", 0L))
                             onComplete(output)
                         }
 
@@ -253,5 +285,9 @@ class VideoGenerator(private val context: Context) {
 
     private fun postError(callback: (String) -> Unit, message: String) {
         mainHandler.post { callback(message) }
+    }
+
+    private fun postProgress(callback: (GenerationProgress) -> Unit, progress: GenerationProgress) {
+        mainHandler.post { callback(progress) }
     }
 }
