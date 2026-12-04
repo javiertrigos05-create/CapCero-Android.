@@ -2,6 +2,7 @@ package com.capcero.android
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -210,16 +211,26 @@ class VideoGenerator(private val context: Context) {
         mainHandler.post { onStatus("Montando vídeo MP4…") }
         val output = File(outputDir, "CapCero_${jobId.take(8)}.mp4")
         try {
-            val videoItems = sceneFiles.mapIndexed { index, image ->
+            val narrationDurationMs = audioFile?.let { file ->
+                runCatching {
+                    MediaMetadataRetriever().use { retriever ->
+                        retriever.setDataSource(file.absolutePath)
+                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()
+                    }
+                }.getOrNull()
+            }
+            val perSceneDurationMs = narrationDurationMs
+                ?.div(sceneFiles.size.coerceAtLeast(1))
+                ?.coerceAtLeast(1_500L)
+                ?: 4_000L
+            val videoItems = sceneFiles.map { image ->
                 val mediaItem = MediaItem.Builder()
                     .setUri(Uri.fromFile(image))
-                    .setImageDurationMs(4_000L + (index * 250L))
+                    .setImageDurationMs(perSceneDurationMs)
                     .build()
                 EditedMediaItem.Builder(mediaItem).setFrameRate(30).build()
             }
-            val videoSequence = EditedMediaItemSequence.Builder(videoItems)
-                .setIsLooping(audioFile != null)
-                .build()
+            val videoSequence = EditedMediaItemSequence.Builder(videoItems).build()
             val sequences = mutableListOf(videoSequence)
             if (audioFile != null) {
                 val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(audioFile))).build()
