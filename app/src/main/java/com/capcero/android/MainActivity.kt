@@ -179,7 +179,7 @@ private fun CreativeStudio(activity: MainActivity) {
                         })
                         StudioCard("04 · Generación") {
                             Button(onClick = {
-                                busy = true; exportedFile = null; savedUri = null
+                                busy = true; generationPercent = 0; generationStage = "Preparando escenas"; remainingMs = null; exportedFile = null; savedUri = null
                                 VideoGenerator(activity).generate(
                                     title = title, script = script, style = selectedStyle, modelFile = modelFile(activity),
                                     steps = steps.toInt(),
