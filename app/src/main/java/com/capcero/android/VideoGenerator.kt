@@ -17,6 +17,7 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import java.io.File
 import java.io.FileOutputStream
@@ -239,19 +240,12 @@ class VideoGenerator(private val context: Context) {
                 }
                 val composition = Composition.Builder(sequences).build()
                 val exportStartedAt = System.currentTimeMillis()
+                val exportFinished = AtomicBoolean(false)
+                val progressHolder = ProgressHolder()
                 val transformer = Transformer.Builder(context)
                     .addListener(object : Transformer.Listener {
-                        override fun onProgress(composition: Composition, progress: Float) {
-                            if (progress in 0f..1f) {
-                                val pct = 85 + (progress * 15f).toInt()
-                                val remaining = if (progress > 0.02f) {
-                                    val elapsed = System.currentTimeMillis() - exportStartedAt
-                                    (elapsed * (1f - progress) / progress).toLong().coerceAtLeast(0L)
-                                } else null
-                                postProgress(onProgress, GenerationProgress(pct.coerceIn(85, 99), "Exportando MP4", remaining))
-                            }
-                        }
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                            exportFinished.set(true)
                             sceneFiles.forEach { it.delete() }
                             audioFile?.delete()
                             postProgress(onProgress, GenerationProgress(100, "Vídeo terminado", 0L))
@@ -263,6 +257,7 @@ class VideoGenerator(private val context: Context) {
                             exportResult: ExportResult,
                             exportException: ExportException
                         ) {
+                            exportFinished.set(true)
                             output.delete()
                             sceneFiles.forEach { it.delete() }
                             audioFile?.delete()
@@ -270,6 +265,23 @@ class VideoGenerator(private val context: Context) {
                         }
                     }).build()
                 transformer.start(composition, output.absolutePath)
+                val pollProgress = object : Runnable {
+                    override fun run() {
+                        if (exportFinished.get()) return
+                        val state = transformer.getProgress(progressHolder)
+                        if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                            val fraction = (progressHolder.progress / 100f).coerceIn(0f, 1f)
+                            val percent = 85 + (fraction * 15f).toInt()
+                            val remaining = if (fraction > 0.02f) {
+                                val elapsed = System.currentTimeMillis() - exportStartedAt
+                                (elapsed * (1f - fraction) / fraction).toLong().coerceAtLeast(0L)
+                            } else null
+                            postProgress(onProgress, GenerationProgress(percent.coerceIn(85, 99), "Exportando MP4", remaining))
+                        }
+                        if (!exportFinished.get()) mainHandler.postDelayed(this, 500L)
+                    }
+                }
+                mainHandler.post(pollProgress)
             } catch (error: Throwable) {
                 output.delete()
                 sceneFiles.forEach { it.delete() }
