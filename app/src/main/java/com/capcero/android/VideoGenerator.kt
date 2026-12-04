@@ -105,7 +105,7 @@ class VideoGenerator(private val context: Context) {
                     sceneTimes.add(System.currentTimeMillis() - started)
                     val done = index + 1
                     val avg = sceneTimes.average().toLong()
-                    val eta = avg * (scenes.size - done) + avg * 0.35
+                    val eta = (avg * (scenes.size - done) + avg * 0.35).toLong()
                     postProgress(onProgress, GenerationProgress((done * 80f / scenes.size).toInt(), "Imágenes: $done/${scenes.size}", eta))
                     file
                 }
