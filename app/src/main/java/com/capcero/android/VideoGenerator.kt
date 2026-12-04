@@ -213,9 +213,12 @@ class VideoGenerator(private val context: Context) {
         try {
             val narrationDurationMs = audioFile?.let { file ->
                 runCatching {
-                    MediaMetadataRetriever().use { retriever ->
+                    val retriever = MediaMetadataRetriever()
+                    try {
                         retriever.setDataSource(file.absolutePath)
                         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()
+                    } finally {
+                        retriever.release()
                     }
                 }.getOrNull()
             }
