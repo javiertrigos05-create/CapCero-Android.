@@ -66,6 +66,10 @@ private fun CreativeStudio(activity: MainActivity) {
     var steps by remember { mutableFloatStateOf(prefs.getInt("steps", speed.steps).toFloat()) }
     var status by remember { mutableStateOf("Tus ideas, convertidas en historias visuales.") }
     var busy by remember { mutableStateOf(false) }
+    var generationPercent by remember { mutableIntStateOf(0) }
+    var generationStage by remember { mutableStateOf("Preparado") }
+    var remainingMs by remember { mutableStateOf<Long?>(null) }
+    var resolution by remember { mutableStateOf(prefs.getString("resolution", "512 × 768") ?: "512 × 768") }
     var modelReady by remember { mutableStateOf(modelFile(activity).exists() && modelFile(activity).length() > 0L) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var exportedFile by remember { mutableStateOf<File?>(null) }
@@ -121,14 +125,10 @@ private fun CreativeStudio(activity: MainActivity) {
                             })
                         })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            QuickTile("❔", "Preguntas
-de la IA") { tab = AppTab.CREATE }
-                            QuickTile("▥", "Historial de
-proyectos") { tab = AppTab.VIDEOS }
-                            QuickTile("★", "Aprendizaje
-inteligente") { tab = AppTab.VIDEOS }
-                            QuickTile("ϟ", "Segundo
-plano") { tab = AppTab.SETTINGS }
+                            QuickTile("❔", "Preguntas\\nde la IA") { tab = AppTab.CREATE }
+                            QuickTile("▥", "Historial de\\nproyectos") { tab = AppTab.VIDEOS }
+                            QuickTile("★", "Aprendizaje\\ninteligente") { tab = AppTab.VIDEOS }
+                            QuickTile("ϟ", "Segundo\\nplano") { tab = AppTab.SETTINGS }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("◷", color = Violet, style = MaterialTheme.typography.titleLarge)
@@ -183,7 +183,9 @@ plano") { tab = AppTab.SETTINGS }
                                 VideoGenerator(activity).generate(
                                     title = title, script = script, style = selectedStyle, modelFile = modelFile(activity),
                                     steps = steps.toInt(),
+                                    resolution = resolution,
                                     onStatus = { status = it },
+                                    onProgress = { p -> generationPercent = p.percent; generationStage = p.stage; remainingMs = p.remainingMs },
                                     onComplete = { file ->
                                         exportedFile = file; status = "MP4 terminado. Guardándolo…"
                                         Thread {
@@ -199,7 +201,11 @@ plano") { tab = AppTab.SETTINGS }
                             }, enabled = approved && modelReady && !busy, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (busy) "Generando…" else "Crear vídeo MP4")
                             }
-                            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            if (busy) {
+                                LinearProgressIndicator(progress = { generationPercent / 100f }, modifier = Modifier.fillMaxWidth())
+                                Text("$generationPercent% · $generationStage", fontWeight = FontWeight.SemiBold)
+                                Text(remainingMs?.let { "Tiempo estimado restante: ${formatDuration(it)}" } ?: "Calculando tiempo restante…", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            }
                             Text(status, color = Muted, style = MaterialTheme.typography.bodySmall)
                             exportedFile?.let { file ->
                                 OutlinedButton(onClick = { shareVideo(activity, file, savedUri) }, modifier = Modifier.fillMaxWidth()) { Text("Compartir vídeo") }
@@ -236,7 +242,14 @@ plano") { tab = AppTab.SETTINGS }
                                 onValueChangeFinished = { prefs.edit().putInt("steps", steps.toInt()).apply() },
                                 valueRange = 8f..30f, steps = 21)
                             Text("Más pasos pueden mejorar el refinamiento, pero no garantizan una imagen mejor. Aumentan el tiempo de cálculo y pueden elevar el uso de RAM. La resolución actual del motor sigue siendo 512 × 768.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
-                            Text("El motor actual usa CPU ARM64. No se ofrece todavía un control de NPU/GPU ni de hilos porque no está implementado en el backend.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Resolución de imagen", fontWeight = FontWeight.SemiBold)
+                            listOf("384 × 576", "512 × 768", "640 × 960").forEach { size ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = resolution == size, onClick = { resolution = size; prefs.edit().putString("resolution", size).apply() })
+                                    Text(when(size) { "384 × 576" -> "Rápida · menos memoria"; "512 × 768" -> "Estándar · recomendada"; else -> "Alta · mucha más RAM y tiempo" })
+                                }
+                            }
+                            Text("La resolución alta puede aumentar mucho la memoria necesaria y provocar cierres en Android. Si la app se cierra, vuelve a 512 × 768 o 384 × 576. El motor actual usa CPU ARM64; no hay aceleración GPU/NPU configurable.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                         }
                         StudioCard("Modelo instalado") {
                             Text("Stable Diffusion 1.5 · ${if (modelReady) "instalado" else "no instalado"}")
@@ -376,4 +389,10 @@ private fun openVideo(activity: MainActivity, file: File, savedUri: Uri?) {
     val uri = savedUri ?: FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file)
     val intent = Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, "video/mp4"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     activity.startActivity(intent)
+}
+
+private fun formatDuration(ms: Long): String {
+    val seconds = (ms / 1000L).coerceAtLeast(0L)
+    val minutes = seconds / 60L
+    return if (minutes > 0) "${minutes} min ${seconds % 60} s" else "${seconds} s"
 }
