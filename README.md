@@ -22,6 +22,12 @@ El motor nativo se compila para ARM64 con Android NDK y CMake. El backend actual
 
 Los pesos del modelo tienen licencia y condiciones propias, independientes de la licencia MIT del motor de inferencia. Consulta las condiciones del repositorio del modelo antes de redistribuir sus archivos.
 
+## Interfaz y rendimiento
+
+La pantalla principal adopta una navegación móvil con Inicio, Crear, Mis vídeos y Ajustes. Los ajustes permiten elegir perfiles Rápido (12 pasos), Equilibrado (20) y Máxima calidad (28), además de un control manual de 8 a 30 pasos. Estos valores se aplican al número de pasos de difusión de cada imagen. Más pasos aumentan el tiempo de cálculo y pueden elevar el uso de memoria, pero no garantizan una mejora visual. La resolución del motor sigue fija en 512 × 768. El backend actual usa CPU ARM64 y no ofrece controles de NPU/GPU o hilos.
+
+La referencia gráfica AICreativeJ se ha generado como concepto visual, pero aún no está empaquetada como recurso gráfico dentro del APK.
+
 ## Alcance y limitaciones
 
 Esta versión genera imágenes fijas distintas para las escenas y las monta como secuencia visual con narración. No es todavía un modelo de generación de vídeo fotograma a fotograma: no promete movimiento real de personajes, sincronización labial, música automática, subtítulos temporizados ni continuidad perfecta entre imágenes. Esas capacidades requieren motores y pruebas adicionales.
