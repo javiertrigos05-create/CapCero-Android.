@@ -208,67 +208,66 @@ class VideoGenerator(private val context: Context) {
         sceneFiles: List<File>, audioFile: File?, outputDir: File, jobId: String,
         onStatus: (String) -> Unit, onComplete: (File) -> Unit, onError: (String) -> Unit
     ) {
-        mainHandler.post { onStatus("Montando vídeo MP4…") }
-        val output = File(outputDir, "CapCero_${jobId.take(8)}.mp4")
-        try {
-            val narrationDurationMs = audioFile?.let { file ->
-                runCatching {
-                    val retriever = MediaMetadataRetriever()
-                    try {
-                        retriever.setDataSource(file.absolutePath)
-                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()
-                    } finally {
-                        retriever.release()
-                    }
-                }.getOrNull()
-            }
-            val perSceneDurationMs = narrationDurationMs
-                ?.div(sceneFiles.size.coerceAtLeast(1))
-                ?.coerceAtLeast(1_500L)
-                ?: 4_000L
-            val videoItems = sceneFiles.map { image ->
-                val mediaItem = MediaItem.Builder()
-                    .setUri(Uri.fromFile(image))
-                    .setImageDurationMs(perSceneDurationMs)
-                    .build()
-                EditedMediaItem.Builder(mediaItem).setFrameRate(30).build()
-            }
-            val videoSequence = EditedMediaItemSequence.Builder(videoItems).build()
-            val sequences = mutableListOf(videoSequence)
-            if (audioFile != null) {
-                val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(audioFile))).build()
-                @Suppress("DEPRECATION")
-                val audioSequence = EditedMediaItemSequence.Builder(listOf(audioItem))
-                    .experimentalSetForceAudioTrack(true)
-                    .build()
-                sequences.add(audioSequence)
-            }
-            val composition = Composition.Builder(sequences).build()
-            val transformer = Transformer.Builder(context)
-                .addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                        mainHandler.post {
+        // Media3 Transformer must be created and used on the application's main thread.
+        mainHandler.post {
+            onStatus("Montando vídeo MP4…")
+            val output = File(outputDir, "CapCero_${jobId.take(8)}.mp4")
+            try {
+                val narrationDurationMs = audioFile?.let { file ->
+                    runCatching {
+                        val retriever = MediaMetadataRetriever()
+                        try {
+                            retriever.setDataSource(file.absolutePath)
+                            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()
+                        } finally {
+                            retriever.release()
+                        }
+                    }.getOrNull()
+                }
+                val perSceneDurationMs = narrationDurationMs
+                    ?.div(sceneFiles.size.coerceAtLeast(1))
+                    ?.coerceAtLeast(1_500L)
+                    ?: 4_000L
+                val videoItems = sceneFiles.map { image ->
+                    val mediaItem = MediaItem.Builder()
+                        .setUri(Uri.fromFile(image))
+                        .setImageDurationMs(perSceneDurationMs)
+                        .build()
+                    EditedMediaItem.Builder(mediaItem).setFrameRate(30).build()
+                }
+                val videoSequence = EditedMediaItemSequence.Builder(videoItems).build()
+                val sequences = mutableListOf(videoSequence)
+                if (audioFile != null) {
+                    val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(audioFile))).build()
+                    @Suppress("DEPRECATION")
+                    val audioSequence = EditedMediaItemSequence.Builder(listOf(audioItem))
+                        .experimentalSetForceAudioTrack(true)
+                        .build()
+                    sequences.add(audioSequence)
+                }
+                val composition = Composition.Builder(sequences).build()
+                val transformer = Transformer.Builder(context)
+                    .addListener(object : Transformer.Listener {
+                        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                             sceneFiles.forEach { it.delete() }
                             audioFile?.delete()
                             onComplete(output)
                         }
-                    }
 
-                    override fun onError(
-                        composition: Composition,
-                        exportResult: ExportResult,
-                        exportException: ExportException
-                    ) {
-                        mainHandler.post {
+                        override fun onError(
+                            composition: Composition,
+                            exportResult: ExportResult,
+                            exportException: ExportException
+                        ) {
                             output.delete()
                             onError("No se pudo exportar el MP4: ${exportException.message ?: "error del motor multimedia"}.")
                         }
-                    }
-                })
-                .build()
-            transformer.start(composition, output.absolutePath)
-        } catch (error: Exception) {
-            mainHandler.post { onError(error.message ?: "Error al montar el vídeo.") }
+                    })
+                    .build()
+                transformer.start(composition, output.absolutePath)
+            } catch (error: Exception) {
+                onError(error.message ?: "Error al montar el vídeo.")
+            }
         }
     }
 }
