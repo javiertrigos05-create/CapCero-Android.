@@ -237,7 +237,11 @@ class VideoGenerator(private val context: Context) {
             val sequences = mutableListOf(videoSequence)
             if (audioFile != null) {
                 val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(audioFile))).build()
-                sequences.add(EditedMediaItemSequence.withAudioFrom(listOf(audioItem)))
+                @Suppress("DEPRECATION")
+                val audioSequence = EditedMediaItemSequence.Builder(listOf(audioItem))
+                    .experimentalSetForceAudioTrack(true)
+                    .build()
+                sequences.add(audioSequence)
             }
             val composition = Composition.Builder(sequences).build()
             val transformer = Transformer.Builder(context)
