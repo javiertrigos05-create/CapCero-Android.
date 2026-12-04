@@ -174,7 +174,7 @@ private fun CapCeroApp(activity: MainActivity) {
                                         status = "MP4 terminado. Guardándolo en la galería…"
                                         Thread {
                                             val uri = saveVideoToGallery(activity, file)
-                                            runOnUiThread {
+                                            activity.runOnUiThread {
                                                 busy = false
                                                 savedUri = uri
                                                 status = if (uri != null) {
