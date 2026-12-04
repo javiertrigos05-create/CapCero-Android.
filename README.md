@@ -28,6 +28,12 @@ La pantalla principal adopta una navegación móvil con Inicio, Crear, Mis víde
 
 La referencia gráfica AICreativeJ se ha generado como concepto visual, pero aún no está empaquetada como recurso gráfico dentro del APK.
 
+## Progreso y rendimiento
+
+La generación comunica el avance por etapas: imágenes (hasta el 80 %, contando escenas completadas), preparación de narración y exportación MP4. El porcentaje de exportación se consulta mediante Media3 Transformer. El tiempo restante es una estimación basada en la duración observada de las escenas ya generadas o en el progreso de exportación; puede variar. El backend de difusión no expone progreso interno por paso, por lo que durante una imagen individual el porcentaje no avanza hasta que esa escena termina. En la primera escena se muestra que se está calculando la estimación.
+
+Los perfiles enlazan pasos y resolución: Rápido (12 pasos, 384×576), Equilibrado (20 pasos, 512×768) y Máxima calidad (28 pasos, 640×960). La calidad alta puede consumir bastante más RAM y tiempo; más pasos o píxeles no garantizan mejores resultados. La inferencia sigue ejecutándose en CPU ARM64.
+
 ## Alcance y limitaciones
 
 Esta versión genera imágenes fijas distintas para las escenas y las monta como secuencia visual con narración. No es todavía un modelo de generación de vídeo fotograma a fotograma: no promete movimiento real de personajes, sincronización labial, música automática, subtítulos temporizados ni continuidad perfecta entre imágenes. Esas capacidades requieren motores y pruebas adicionales.
