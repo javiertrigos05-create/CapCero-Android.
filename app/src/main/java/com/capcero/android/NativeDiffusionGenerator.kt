@@ -9,13 +9,12 @@ import java.io.File
  */
 class NativeDiffusionGenerator(private val modelFile: File) {
 
-    fun generate(prompt: String, seed: Long, steps: Int = 20): Bitmap {
+    fun generate(prompt: String, seed: Long, steps: Int = 20, width: Int = 512, height: Int = 768): Bitmap {
         check(nativeAvailable) { "El motor de difusión nativo no está disponible en esta compilación." }
         check(modelFile.exists() && modelFile.length() > 0L) {
             "No se encuentra el modelo de imágenes. Descárgalo desde CapCero."
         }
-        val width = 512
-        val height = 768
+        require(width in listOf(384, 512, 640) && height in listOf(576, 768, 960)) { "Resolución no compatible." }
         val pixels = nativeTxt2Img(
             modelFile.absolutePath,
             prompt,
