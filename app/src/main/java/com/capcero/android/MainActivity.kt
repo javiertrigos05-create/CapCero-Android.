@@ -11,7 +11,6 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -31,10 +30,12 @@ import androidx.core.content.FileProvider
 import androidx.media3.common.util.UnstableApi
 import java.io.File
 
-private val Ink = Color(0xFF0B1020)
-private val Panel = Color(0xFF151D32)
-private val Violet = Color(0xFF9B8CFF)
-private val Cyan = Color(0xFF62D9E8)
+private val Ink = Color(0xFF090D19)
+private val Panel = Color(0xFF151A2D)
+private val Panel2 = Color(0xFF20213D)
+private val Violet = Color(0xFF9B70FF)
+private val Cyan = Color(0xFF67D8F4)
+private val Muted = Color(0xFFB8C0D9)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,262 +44,309 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class AppTab { HOME, CREATE, VIDEOS, SETTINGS }
+private enum class SpeedMode(val label: String, val steps: Int, val description: String) {
+    FAST("Rápido", 12, "Menos pasos: normalmente más rápido y con menos tiempo de cálculo."),
+    BALANCED("Equilibrado", 20, "Buen punto medio entre velocidad y detalle."),
+    QUALITY("Máxima calidad", 28, "Más pasos para refinar la imagen. Puede tardar bastante más y aumentar el uso de RAM.")
+}
+
 @OptIn(UnstableApi::class)
 @Composable
 private fun CreativeStudio(activity: MainActivity) {
+    val prefs = remember { activity.getSharedPreferences("creative_settings", Context.MODE_PRIVATE) }
+    var tab by remember { mutableStateOf(AppTab.HOME) }
     var title by remember { mutableStateOf("Mi primer vídeo") }
     var script by remember { mutableStateOf("") }
     var instructions by remember { mutableStateOf("") }
     var approved by remember { mutableStateOf(false) }
     var selectedStyle by remember { mutableStateOf(VideoStyle.CINEMATIC) }
     var styleExpanded by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Prepara una idea o pega un guion para empezar.") }
+    var speed by remember { mutableStateOf(SpeedMode.values().firstOrNull { it.name == prefs.getString("speed", "BALANCED") } ?: SpeedMode.BALANCED) }
+    var steps by remember { mutableFloatStateOf(prefs.getInt("steps", speed.steps).toFloat()) }
+    var status by remember { mutableStateOf("Tus ideas, convertidas en historias visuales.") }
     var busy by remember { mutableStateOf(false) }
     var modelReady by remember { mutableStateOf(modelFile(activity).exists() && modelFile(activity).length() > 0L) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var exportedFile by remember { mutableStateOf<File?>(null) }
     var savedUri by remember { mutableStateOf<Uri?>(null) }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Violet,
-            secondary = Cyan,
-            background = Ink,
-            surface = Panel,
-            onPrimary = Ink,
-            onBackground = Color(0xFFF4F5FF),
-            onSurface = Color(0xFFF4F5FF)
-        )
-    ) {
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color(0xFF171D38), Ink, Color(0xFF090D18)))
-            )
-        ) {
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = Violet, secondary = Cyan, background = Ink, surface = Panel,
+        onPrimary = Color.White, onBackground = Color(0xFFF4F5FF), onSurface = Color(0xFFF4F5FF)
+    )) {
+        Scaffold(
+            containerColor = Ink,
+            bottomBar = {
+                NavigationBar(containerColor = Color(0xFF111529), contentColor = Violet) {
+                    val tabs = listOf(AppTab.HOME, AppTab.CREATE, AppTab.VIDEOS, AppTab.SETTINGS)
+                    val labels = listOf("Inicio", "Crear", "Mis vídeos", "Ajustes")
+                    val icons = listOf("⌂", "▣", "▱", "▥")
+                    tabs.forEachIndexed { index, item ->
+                        NavigationBarItem(
+                            selected = tab == item,
+                            onClick = { tab = item },
+                            icon = { Text(icons[index], style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                            label = { Text(labels[index]) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Violet, selectedTextColor = Violet,
+                                indicatorColor = Panel2, unselectedIconColor = Muted, unselectedTextColor = Muted)
+                        )
+                    }
+                }
+            }
+        ) { padding ->
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+                    .background(Brush.verticalGradient(listOf(Color(0xFF121A39), Ink, Color(0xFF080B14))))
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(15.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        Modifier.size(52.dp).background(
-                            Brush.linearGradient(listOf(Violet, Cyan)), RoundedCornerShape(17.dp)
-                        ),
-                        contentAlignment = Alignment.Center
-                    ) { Text("J", color = Ink, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black) }
-                    Column(Modifier.weight(1f)) {
-                        Text("IA-J-Creative", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("Tu estudio creativo de vídeo con IA", color = Color(0xFFB7C0D8), style = MaterialTheme.typography.bodySmall)
-                    }
-                    Surface(color = Color(0xFF203B42), shape = RoundedCornerShape(50)) {
-                        Text("BETA", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Cyan, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202744)), shape = RoundedCornerShape(22.dp)) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("De una idea a un vídeo", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("Crea un guion con ayuda de ChatGPT o Claude, define su estilo y genera escenas visuales en tu móvil.", color = Color(0xFFD0D6E8))
-                    }
-                }
-
-                StudioCard("01  ·  Crear un guion con IA", "Cuéntale a la IA qué tienes en mente. Puede entrevistarte, hacerte preguntas y después preparar un guion.") {
-                    OutlinedTextField(
-                        value = instructions, onValueChange = { instructions = it },
-                        modifier = Modifier.fillMaxWidth(), minLines = 3,
-                        label = { Text("Tu idea e instrucciones") },
-                        placeholder = { Text("Ej.: Quiero un tráiler de fantasía oscura sobre una ciudad desaparecida…") }
-                    )
-                    Button(
-                        onClick = { openAiBrief(activity, instructions) },
-                        enabled = instructions.isNotBlank() && !busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Continuar con ChatGPT o Claude") }
-                    Text("Se abrirá el menú para compartir el encargo con una IA que tengas instalada. La IA te hará preguntas en su propio chat; después podrás pegar aquí el guion final.", color = Color(0xFFABB6D0), style = MaterialTheme.typography.bodySmall)
-                }
-
-                StudioCard("02  ·  Tu guion") {
-                    OutlinedTextField(
-                        value = title, onValueChange = { title = it; approved = false; exportedFile = null; savedUri = null },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Título del vídeo") }
-                    )
-                    OutlinedTextField(
-                        value = script, onValueChange = { script = it; approved = false; exportedFile = null; savedUri = null },
-                        modifier = Modifier.fillMaxWidth(), minLines = 6,
-                        label = { Text("Guion definitivo") },
-                        placeholder = { Text("Pega aquí el guion que hayas creado con la IA…") }
-                    )
-                    Button(
-                        onClick = { approved = script.isNotBlank(); status = if (approved) "Guion aprobado. Elige la dirección visual." else "Añade un guion primero." },
-                        enabled = script.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (approved) "Guion aprobado ✓" else "Aprobar guion") }
-                }
-
-                StudioCard("03  ·  Dirección visual", "Elige la estética que tendrán las escenas generadas.") {
-                    Box {
-                        OutlinedButton(onClick = { styleExpanded = true }, enabled = approved && !busy, modifier = Modifier.fillMaxWidth()) {
-                            Text(selectedStyle.label)
+                when (tab) {
+                    AppTab.HOME -> {
+                        HeroHeader()
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(24.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("🎬", style = MaterialTheme.typography.displaySmall)
+                                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                                    Text("Crear vídeo", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    Text("Describe tu idea. AICreativeJ te ayudará a convertirla en un guion y un vídeo.", color = Muted)
+                                }
+                                Button(onClick = { tab = AppTab.CREATE }, shape = RoundedCornerShape(50)) { Text("➜") }
+                            }
                         }
-                        DropdownMenu(expanded = styleExpanded, onDismissRequest = { styleExpanded = false }) {
-                            VideoStyle.entries.forEach { style ->
-                                DropdownMenuItem(text = { Text(style.label) }, onClick = { selectedStyle = style; styleExpanded = false })
+                        ModelStatusCard(modelReady, onDelete = { showDeleteDialog = true }, onDownload = {
+                            status = "Iniciando descarga del modelo…"
+                            downloadImageModel(activity, onStatus = { status = it }, onComplete = {
+                                modelReady = true; status = "Modelo descargado."
+                            })
+                        })
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            QuickTile("❔", "Preguntas
+de la IA") { tab = AppTab.CREATE }
+                            QuickTile("▥", "Historial de
+proyectos") { tab = AppTab.VIDEOS }
+                            QuickTile("★", "Aprendizaje
+inteligente") { tab = AppTab.VIDEOS }
+                            QuickTile("ϟ", "Segundo
+plano") { tab = AppTab.SETTINGS }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("◷", color = Violet, style = MaterialTheme.typography.titleLarge)
+                            Text("  Proyectos recientes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { tab = AppTab.VIDEOS }) { Text("Ver todos →") }
+                        }
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("🌙", style = MaterialTheme.typography.displaySmall)
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text("Tus próximos proyectos", fontWeight = FontWeight.SemiBold)
+                                    Text("Aquí aparecerán los vídeos exportados.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
-                }
-
-                StudioCard("04  ·  Motor visual local", "El modelo se descarga una vez y trabaja dentro del móvil. No requiere una API de generación de imágenes de pago.") {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Stable Diffusion 1.5", fontWeight = FontWeight.SemiBold)
-                            Text(if (modelReady) "Modelo instalado · aprox. 1,7 GB" else "Modelo no instalado · aprox. 1,7 GB", color = Color(0xFFB7C0D8), style = MaterialTheme.typography.bodySmall)
+                    AppTab.CREATE -> {
+                        HeroHeader(compact = true)
+                        StudioCard("01 · Referencia e idea", "La descripción será la referencia creativa, no el texto que aparecerá repetido en pantalla.") {
+                            OutlinedTextField(value = title, onValueChange = { title = it; approved = false },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Título del proyecto") })
+                            OutlinedTextField(value = instructions, onValueChange = { instructions = it; approved = false },
+                                modifier = Modifier.fillMaxWidth(), minLines = 4,
+                                label = { Text("Descripción / referencia") },
+                                placeholder = { Text("Explica la historia, ambiente, personajes, intención y cualquier referencia…") })
+                            Text("La IA debería analizar la referencia, preguntarte lo necesario, proponer el enfoque y preparar el guion para que lo revises.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("La conexión directa con ChatGPT y Claude todavía no está activada en esta compilación.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                         }
-                        Surface(color = if (modelReady) Color(0xFF173D38) else Color(0xFF3B304C), shape = RoundedCornerShape(50)) {
-                            Text(if (modelReady) "LISTO" else "PENDIENTE", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = if (modelReady) Color(0xFF8BE0C2) else Violet, style = MaterialTheme.typography.labelSmall)
+                        StudioCard("02 · Guion definitivo", "No se inicia la generación hasta que apruebes el guion.") {
+                            OutlinedTextField(value = script, onValueChange = { script = it; approved = false },
+                                modifier = Modifier.fillMaxWidth(), minLines = 6, label = { Text("Guion revisado") })
+                            Button(onClick = { approved = script.isNotBlank(); status = if (approved) "Guion aprobado." else "Añade un guion primero." },
+                                enabled = script.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (approved) "Guion aprobado ✓" else "Aprobar guion")
+                            }
+                        }
+                        StudioCard("03 · Estilo visual") {
+                            Box {
+                                OutlinedButton(onClick = { styleExpanded = true }, enabled = approved && !busy, modifier = Modifier.fillMaxWidth()) { Text(selectedStyle.label) }
+                                DropdownMenu(expanded = styleExpanded, onDismissRequest = { styleExpanded = false }) {
+                                    VideoStyle.values().forEach { style -> DropdownMenuItem(text = { Text(style.label) }, onClick = { selectedStyle = style; styleExpanded = false }) }
+                                }
+                            }
+                        }
+                        ModelStatusCard(modelReady, onDelete = { showDeleteDialog = true }, onDownload = {
+                            downloadImageModel(activity, onStatus = { status = it }, onComplete = { modelReady = true; status = "Modelo descargado." })
+                        })
+                        StudioCard("04 · Generación") {
+                            Button(onClick = {
+                                busy = true; exportedFile = null; savedUri = null
+                                VideoGenerator(activity).generate(
+                                    title = title, script = script, style = selectedStyle, modelFile = modelFile(activity),
+                                    steps = steps.toInt(),
+                                    onStatus = { status = it },
+                                    onComplete = { file ->
+                                        exportedFile = file; status = "MP4 terminado. Guardándolo…"
+                                        Thread {
+                                            val uri = saveVideoToGallery(activity, file)
+                                            activity.runOnUiThread {
+                                                busy = false; savedUri = uri
+                                                status = if (uri != null) "Vídeo guardado en Películas/IA-J-Creative." else "MP4 creado; no se pudo copiar a la galería."
+                                            }
+                                        }.start()
+                                    },
+                                    onError = { message -> busy = false; status = message }
+                                )
+                            }, enabled = approved && modelReady && !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (busy) "Generando…" else "Crear vídeo MP4")
+                            }
+                            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Text(status, color = Muted, style = MaterialTheme.typography.bodySmall)
+                            exportedFile?.let { file ->
+                                OutlinedButton(onClick = { shareVideo(activity, file, savedUri) }, modifier = Modifier.fillMaxWidth()) { Text("Compartir vídeo") }
+                                OutlinedButton(onClick = { openVideo(activity, file, savedUri) }, modifier = Modifier.fillMaxWidth()) { Text("Abrir MP4") }
+                            }
                         }
                     }
-                    if (!modelReady) {
-                        Button(
-                            onClick = {
-                                status = "Iniciando descarga del modelo…"
-                                downloadImageModel(activity, onStatus = { status = it }, onComplete = {
-                                    modelReady = true
-                                    status = "Modelo descargado e instalado en el almacenamiento privado de IA-J-Creative."
-                                })
-                            },
-                            enabled = !busy, modifier = Modifier.fillMaxWidth()
-                        ) { Text("Descargar modelo gratuito") }
-                    } else {
-                        OutlinedButton(onClick = { showDeleteDialog = true }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF9B9B))) {
-                            Text("Desinstalar modelo y liberar 1,7 GB")
+                    AppTab.VIDEOS -> {
+                        HeroHeader(compact = true)
+                        StudioCard("Mis vídeos y proyectos", "El historial completo y el aprendizaje por proyecto se conectarán aquí.") {
+                            Text("Todavía no hay un catálogo persistente de proyectos en esta versión.", color = Muted)
+                            Text("Los registros de errores y aciertos por estilo están pendientes de implementar.", color = Muted)
                         }
                     }
-                    Text("Eliminar el modelo no desinstala la aplicación ni borra tus vídeos exportados. Podrás descargarlo de nuevo cuando quieras.", color = Color(0xFFABB6D0), style = MaterialTheme.typography.bodySmall)
-                }
-
-                StudioCard("05  ·  Generar y exportar") {
-                    Button(
-                        onClick = {
-                            busy = true; exportedFile = null; savedUri = null
-                            VideoGenerator(activity).generate(
-                                title = title, script = script, style = selectedStyle, modelFile = modelFile(activity),
-                                onStatus = { status = it },
-                                onComplete = { file ->
-                                    exportedFile = file
-                                    status = "MP4 terminado. Guardándolo en la galería…"
-                                    Thread {
-                                        val uri = saveVideoToGallery(activity, file)
-                                        activity.runOnUiThread {
-                                            busy = false; savedUri = uri
-                                            status = if (uri != null) "Vídeo guardado en Películas/IA-J-Creative. Ya puedes abrirlo o compartirlo." else "MP4 creado. No se pudo copiar a la galería; todavía puedes compartirlo."
-                                        }
-                                    }.start()
-                                },
-                                onError = { message -> busy = false; status = message }
-                            )
-                        },
-                        enabled = approved && modelReady && !busy, modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (busy) "Generando…" else "Crear vídeo MP4") }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text(status, color = Color(0xFFD0D6E8), style = MaterialTheme.typography.bodySmall)
-                    exportedFile?.let { file ->
-                        OutlinedButton(onClick = { shareVideo(activity, file, savedUri) }, modifier = Modifier.fillMaxWidth()) { Text("Compartir vídeo") }
-                        OutlinedButton(onClick = { openVideo(activity, file, savedUri) }, modifier = Modifier.fillMaxWidth()) { Text("Abrir MP4") }
+                    AppTab.SETTINGS -> {
+                        HeroHeader(compact = true)
+                        StudioCard("Ajustes del motor visual", "Controla el equilibrio entre velocidad y detalle.") {
+                            Text("Perfil de rendimiento", fontWeight = FontWeight.SemiBold)
+                            SpeedMode.values().forEach { mode ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = speed == mode, onClick = {
+                                        speed = mode; steps = mode.steps.toFloat()
+                                        prefs.edit().putString("speed", mode.name).putInt("steps", mode.steps).apply()
+                                    })
+                                    Column(Modifier.weight(1f)) {
+                                        Text(mode.label, fontWeight = FontWeight.SemiBold)
+                                        Text(mode.description, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                            Divider(color = Color(0xFF343A58))
+                            Text("Potencia / pasos de generación: ${steps.toInt()}", fontWeight = FontWeight.SemiBold)
+                            Slider(value = steps, onValueChange = { steps = it },
+                                onValueChangeFinished = { prefs.edit().putInt("steps", steps.toInt()).apply() },
+                                valueRange = 8f..30f, steps = 21)
+                            Text("Más pasos pueden mejorar el refinamiento, pero no garantizan una imagen mejor. Aumentan el tiempo de cálculo y pueden elevar el uso de RAM. La resolución actual del motor sigue siendo 512 × 768.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
+                            Text("El motor actual usa CPU ARM64. No se ofrece todavía un control de NPU/GPU ni de hilos porque no está implementado en el backend.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        StudioCard("Modelo instalado") {
+                            Text("Stable Diffusion 1.5 · ${if (modelReady) "instalado" else "no instalado"}")
+                            Text("El modelo ocupa aproximadamente 1,7 GB. Su tamaño no representa la RAM que necesitará durante la generación.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            if (modelReady) OutlinedButton(onClick = { showDeleteDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Eliminar modelo y liberar espacio") }
+                            else Button(onClick = {
+                                downloadImageModel(activity, onStatus = { status = it }, onComplete = { modelReady = true; status = "Modelo descargado." })
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Descargar modelo") }
+                        }
+                        StudioCard("Conexiones de IA") {
+                            Text("ChatGPT y Claude: conexión directa pendiente.", fontWeight = FontWeight.SemiBold)
+                            Text("La integración necesitará credenciales API del proveedor elegido. Las suscripciones de ChatGPT y Claude no incluyen automáticamente el uso de API.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        StudioCard("Generación en segundo plano") {
+                            Text("Todavía no está activa. La generación actual permanece vinculada al proceso de la aplicación.", color = Color(0xFFFFD18B))
+                        }
                     }
                 }
-                Text("IA-J-Creative · generación local de imágenes · exportación MP4", Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF8994AE), style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.height(12.dp))
+                Text("AICreativeJ · estudio creativo móvil", Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF8994AE), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
 
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("¿Desinstalar el modelo?") },
-            text = { Text("Se eliminará el archivo de Stable Diffusion (aprox. 1,7 GB). IA-J-Creative seguirá instalada y podrás descargar el modelo otra vez. Los vídeos exportados no se borrarán.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    val deleted = modelFile(activity).delete()
-                    modelReady = modelFile(activity).exists() && modelFile(activity).length() > 0L
-                    status = if (deleted || !modelReady) "Modelo eliminado. Has liberado el espacio que ocupaba." else "No se pudo eliminar el modelo. Inténtalo de nuevo."
-                    showDeleteDialog = false
-                }) { Text("Eliminar", color = Color(0xFFFF9B9B)) }
-            },
-            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancelar") } }
-        )
+    if (showDeleteDialog) AlertDialog(
+        onDismissRequest = { showDeleteDialog = false },
+        title = { Text("¿Eliminar el modelo?") },
+        text = { Text("Se eliminará el archivo local de Stable Diffusion. La aplicación y los vídeos exportados no se borrarán.") },
+        confirmButton = { TextButton(onClick = {
+            val deleted = modelFile(activity).delete()
+            modelReady = modelFile(activity).exists() && modelFile(activity).length() > 0L
+            status = if (deleted || !modelReady) "Modelo eliminado." else "No se pudo eliminar el modelo."
+            showDeleteDialog = false
+        }) { Text("Eliminar", color = Color(0xFFFF9B9B)) } },
+        dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancelar") } }
+    )
+}
+
+@Composable
+private fun HeroHeader(compact: Boolean = false) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("✦  J  ✦", color = Color(0xFFFFC45B), style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Black)
+        Text("AICreativeJ", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+        Text("Convierte tus ideas en vídeos épicos", color = Muted, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun ModelStatusCard(ready: Boolean, onDelete: () -> Unit, onDownload: () -> Unit) {
+    StudioCard("Motor visual", "Stable Diffusion 1.5 · ${if (ready) "Instalado" else "Pendiente"}") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("▦", color = Violet, style = MaterialTheme.typography.displaySmall)
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text(if (ready) "Modelo listo" else "Modelo no instalado", fontWeight = FontWeight.SemiBold)
+                Text("Espacio ocupado: ${if (ready) "1,7 GB aprox." else "0 GB"}", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            if (ready) OutlinedButton(onClick = onDelete) { Text("Eliminar") } else Button(onClick = onDownload) { Text("Descargar") }
+        }
+        if (ready) LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF22D36A))
+    }
+}
+
+@Composable
+private fun RowScope.QuickTile(icon: String, label: String, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.weight(1f).height(104.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp)) {
+        Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(icon, color = Violet, style = MaterialTheme.typography.titleLarge)
+            Text(label, color = Color(0xFFE2E5F4), style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
 @Composable
 private fun StudioCard(title: String, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)), shape = RoundedCornerShape(20.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.97f)), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (subtitle != null) Text(subtitle, color = Color(0xFFB7C0D8), style = MaterialTheme.typography.bodySmall)
+            if (subtitle != null) Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
             content()
         }
     }
 }
 
-private fun openAiBrief(activity: MainActivity, instructions: String) {
-    val prompt = """
-Actúa como guionista y director creativo. Quiero desarrollar un vídeo a partir de estas instrucciones:
-$instructions
-
-Antes de escribir el guion:
-1. Hazme preguntas para aclarar lo que falte: género, público, duración, tono, personajes, escenario, objetivo y estilo narrativo.
-2. Hazlas de una en una, espera mi respuesta y adapta las siguientes preguntas a lo que conteste.
-3. No repitas preguntas que ya haya respondido ni inventes restricciones.
-4. Cuando tengas información suficiente, propón una breve sinopsis y una estructura de escenas.
-5. Después escribe un guion completo, visual y narrable, con escenas claras y sin describir texto que deba aparecer impreso en pantalla.
-6. Enséñame el guion para que pueda revisarlo. No lo des por aprobado hasta que yo lo confirme.
-""".trimIndent()
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, prompt)
-    }
-    activity.startActivity(Intent.createChooser(intent, "Continuar con una IA"))
-}
-
-private const val MODEL_URL =
-    "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf"
+private const val MODEL_URL = "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf"
 private const val MODEL_FILENAME = "stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf"
-
-private fun modelFile(context: Context): File =
-    File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir, MODEL_FILENAME)
+private fun modelFile(context: Context): File = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir, MODEL_FILENAME)
 
 private fun downloadImageModel(activity: MainActivity, onStatus: (String) -> Unit, onComplete: () -> Unit) {
     val target = modelFile(activity)
     if (target.exists() && target.length() > 0L) { onComplete(); return }
     val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
     val request = DownloadManager.Request(Uri.parse(MODEL_URL))
-        .setTitle("IA-J-Creative · Modelo visual")
-        .setDescription("Descargando Stable Diffusion 1.5")
+        .setTitle("AICreativeJ · Modelo visual").setDescription("Descargando Stable Diffusion 1.5")
         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
         .setAllowedOverMetered(true).setAllowedOverRoaming(false)
         .setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, MODEL_FILENAME)
-    val downloadId = manager.enqueue(request)
+    val id = manager.enqueue(request)
     val handler = Handler(Looper.getMainLooper())
     lateinit var poll: Runnable
     poll = Runnable {
-        val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId))
-        if (cursor == null || !cursor.moveToFirst()) {
-            cursor?.close(); onStatus("No se pudo consultar la descarga. Revisa las notificaciones de Android."); return@Runnable
-        }
+        val cursor = manager.query(DownloadManager.Query().setFilterById(id))
+        if (cursor == null || !cursor.moveToFirst()) { cursor?.close(); onStatus("No se pudo consultar la descarga."); return@Runnable }
         val state = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
         val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
         val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
         val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
         cursor.close()
         when (state) {
-            DownloadManager.STATUS_SUCCESSFUL -> if (target.exists() && target.length() > 0L) onComplete() else onStatus("La descarga terminó, pero el archivo no aparece.")
-            DownloadManager.STATUS_FAILED -> onStatus("Falló la descarga (código $reason). Puedes volver a intentarlo.")
-            else -> {
-                val percent = if (total > 0L) downloaded * 100L / total else 0L
-                onStatus("Descargando modelo: $percent% · ${downloaded / 1048576L} / ${if (total > 0L) total / 1048576L else 0L} MB")
-                handler.postDelayed(poll, 1000L)
-            }
+            DownloadManager.STATUS_SUCCESSFUL -> if (target.exists() && target.length() > 0L) onComplete() else onStatus("La descarga terminó, pero no aparece el archivo.")
+            DownloadManager.STATUS_FAILED -> onStatus("Falló la descarga (código $reason).")
+            else -> { val pct = if (total > 0L) downloaded * 100L / total else 0L; onStatus("Descargando modelo: $pct%"); handler.postDelayed(poll, 1000L) }
         }
     }
     handler.post(poll)
@@ -307,25 +355,23 @@ private fun downloadImageModel(activity: MainActivity, onStatus: (String) -> Uni
 private fun saveVideoToGallery(context: Context, file: File): Uri? {
     if (!file.exists() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
     val values = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, "IAJCreative_${System.currentTimeMillis()}.mp4")
+        put(MediaStore.MediaColumns.DISPLAY_NAME, "AICreativeJ_${System.currentTimeMillis()}.mp4")
         put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-        put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/IA-J-Creative")
+        put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/AICreativeJ")
         put(MediaStore.MediaColumns.IS_PENDING, 1)
     }
     val uri = context.contentResolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values) ?: return null
     return try {
-        context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error("No se pudo abrir el destino.")
+        context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error("No se pudo abrir destino.")
         context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         uri
     } catch (_: Throwable) { context.contentResolver.delete(uri, null, null); null }
 }
-
 private fun shareVideo(activity: MainActivity, file: File, savedUri: Uri?) {
     val uri = savedUri ?: FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file)
     val intent = Intent(Intent.ACTION_SEND).apply { type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     activity.startActivity(Intent.createChooser(intent, "Compartir vídeo"))
 }
-
 private fun openVideo(activity: MainActivity, file: File, savedUri: Uri?) {
     val uri = savedUri ?: FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file)
     val intent = Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, "video/mp4"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
