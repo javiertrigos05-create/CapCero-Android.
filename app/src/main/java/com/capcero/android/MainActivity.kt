@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -69,6 +70,14 @@ private fun CreativeStudio(activity: MainActivity) {
     var generationPercent by remember { mutableIntStateOf(0) }
     var generationStage by remember { mutableStateOf("Preparado") }
     var remainingMs by remember { mutableStateOf<Long?>(null) }
+    var generationStartedAt by remember { mutableLongStateOf(0L) }
+    var generationElapsedSeconds by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(busy) {
+        while (busy) {
+            generationElapsedSeconds = ((System.currentTimeMillis() - generationStartedAt) / 1000L).coerceAtLeast(0L)
+            delay(1000L)
+        }
+    }
     var resolution by remember { mutableStateOf(prefs.getString("resolution", "512 × 768") ?: "512 × 768") }
     var modelReady by remember { mutableStateOf(modelFile(activity).exists() && modelFile(activity).length() > 0L) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -179,7 +188,7 @@ private fun CreativeStudio(activity: MainActivity) {
                         })
                         StudioCard("04 · Generación") {
                             Button(onClick = {
-                                busy = true; generationPercent = 0; generationStage = "Preparando escenas"; remainingMs = null; exportedFile = null; savedUri = null
+                                busy = true; generationStartedAt = System.currentTimeMillis(); generationElapsedSeconds = 0L; generationPercent = 0; generationStage = "Preparando escenas"; remainingMs = null; exportedFile = null; savedUri = null
                                 VideoGenerator(activity).generate(
                                     title = title, script = script, style = selectedStyle, modelFile = modelFile(activity),
                                     steps = steps.toInt(),
