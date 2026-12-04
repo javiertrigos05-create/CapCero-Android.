@@ -3,11 +3,12 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, capcero-bootstrap, video-generator-v1 ]
+    branches: [ main, capcero-bootstrap, video-generator-v1, universal-video-engine ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -16,18 +17,26 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android NDK and CMake
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools" "ndk;27.0.12077973" "cmake;3.22.1"
+      - name: Fetch pinned Stable Diffusion native engine
+        run: |
+          git clone https://github.com/leejet/stable-diffusion.cpp.git app/src/main/cpp/stable-diffusion.cpp
+          git -C app/src/main/cpp/stable-diffusion.cpp checkout f036d778c08c8dc7173adda072848cd89f22e47f
+          git -C app/src/main/cpp/stable-diffusion.cpp submodule update --init --recursive
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-36 build-tools;36.0.0
       - name: Build debug APK
-        run: gradle assembleDebug
+        run: gradle assembleDebug --stacktrace
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: CapCero-debug
+          name: CapCero-universal-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
