@@ -25,7 +25,7 @@ jobs:
       - name: Fetch pinned Stable Diffusion native engine
         run: |
           git clone https://github.com/leejet/stable-diffusion.cpp.git app/src/main/cpp/stable-diffusion.cpp
-          git -C app/src/main/cpp/stable-diffusion.cpp checkout f036d778c08c8dc7173adda072848cd89f22e47f
+          git -C app/src/main/cpp/stable-diffusion.cpp checkout ea7f0c87cfe4c673263b4c201c596c7f1cbe2528
           git -C app/src/main/cpp/stable-diffusion.cpp submodule update --init --recursive
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
