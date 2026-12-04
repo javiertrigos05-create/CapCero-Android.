@@ -109,7 +109,6 @@ class VideoGenerator(private val context: Context) {
         val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF9FB5D5.toInt()
             textSize = 32f
-            letterSpacing = 0.08f
         }
         canvas.drawText("CAPCERO  /  ${index.toString().padStart(2, '0')}", 126f, 210f, small)
 
