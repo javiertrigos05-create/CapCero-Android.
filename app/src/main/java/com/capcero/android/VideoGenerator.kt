@@ -47,6 +47,7 @@ class VideoGenerator(private val context: Context) {
         script: String,
         style: VideoStyle,
         modelFile: File,
+        steps: Int = 20,
         onStatus: (String) -> Unit,
         onComplete: (File) -> Unit,
         onError: (String) -> Unit
@@ -78,7 +79,7 @@ class VideoGenerator(private val context: Context) {
                 sceneFiles = scenes.mapIndexed { index, scene ->
                     postStatus(onStatus, "Generando imagen ${index + 1} de ${scenes.size} (${style.label})…")
                     val prompt = buildVisualPrompt(title, scene, style, index, scenes.size)
-                    val bitmap = diffusion.generate(prompt, (prompt.hashCode().toLong() shl 1) xor index.toLong(), 20)
+                    val bitmap = diffusion.generate(prompt, (prompt.hashCode().toLong() shl 1) xor index.toLong(), steps.coerceIn(8, 30))
                     val file = File(outputDir, "${jobId}_scene_${index + 1}.png")
                     try {
                         FileOutputStream(file).use { stream ->
