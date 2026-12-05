@@ -12,16 +12,27 @@ fun interface DiffusionProgressListener {
  * Keeps one Stable Diffusion context alive for the complete scene batch.
  * This avoids reloading the 1.7 GB model for every image.
  */
-class NativeDiffusionGenerator(private val modelFile: File) : AutoCloseable {
+class NativeDiffusionGenerator(private val modelFile: File, private val cpuThreads: Int) : AutoCloseable {
     private val closed = AtomicBoolean(false)
     private val nativeContext: Long
+    private val isTurbo: Boolean = modelFile.name.startsWith("sd_turbo_", ignoreCase = true)
+    private val isLcm: Boolean = modelFile.name.contains("lcm", ignoreCase = true)
 
     init {
         check(nativeAvailable) { "El motor de difusión nativo no está disponible en esta compilación." }
-        check(modelFile.exists() && modelFile.length() > 0L) {
+        check(modelFile.isFile && modelFile.length() >= 1_000_000_000L) {
             "No se encuentra el modelo de imágenes. Descárgalo antes de generar."
         }
-        nativeContext = nativeCreateContext(modelFile.absolutePath)
+        val hasGgufHeader = runCatching {
+            modelFile.inputStream().use { input ->
+                val header = ByteArray(4)
+                input.read(header) == 4 && header.contentEquals("GGUF".toByteArray(Charsets.US_ASCII))
+            }
+        }.getOrDefault(false)
+        check(hasGgufHeader) {
+            "El archivo del modelo no tiene una cabecera GGUF válida. Elimínalo y vuelve a descargarlo."
+        }
+        nativeContext = nativeCreateContext(modelFile.absolutePath, cpuThreads.coerceIn(1, Runtime.getRuntime().availableProcessors().coerceAtLeast(1)))
         check(nativeContext != 0L) {
             "No se pudo cargar el modelo Stable Diffusion. Comprueba el archivo y la memoria disponible."
         }
@@ -31,6 +42,7 @@ class NativeDiffusionGenerator(private val modelFile: File) : AutoCloseable {
         prompt: String,
         seed: Long,
         steps: Int = 20,
+        cfgScale: Float = when { isLcm -> 1.5f; isTurbo -> 1.0f; else -> 7.0f },
         width: Int = 512,
         height: Int = 768,
         progressListener: DiffusionProgressListener? = null
@@ -42,7 +54,9 @@ class NativeDiffusionGenerator(private val modelFile: File) : AutoCloseable {
         val pixels = nativeGenerateImage(
             nativeContext,
             prompt,
-            steps.coerceIn(8, 30),
+            steps.coerceIn(if (isTurbo || isLcm) 1 else 8, 30),
+            cfgScale,
+            if (isLcm) 9 else if (isTurbo) 1 else 1,
             seed,
             width,
             height,
@@ -58,12 +72,14 @@ class NativeDiffusionGenerator(private val modelFile: File) : AutoCloseable {
         if (closed.compareAndSet(false, true)) nativeReleaseContext(nativeContext)
     }
 
-    private external fun nativeCreateContext(modelPath: String): Long
+    private external fun nativeCreateContext(modelPath: String, cpuThreads: Int): Long
 
     private external fun nativeGenerateImage(
         contextHandle: Long,
         prompt: String,
         steps: Int,
+        cfgScale: Float,
+        sampleMethod: Int,
         seed: Long,
         width: Int,
         height: Int,
