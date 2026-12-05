@@ -186,10 +186,24 @@ class VideoGenerator(private val context: Context) {
         }
         val scenes = mutableListOf<String>()
         source.forEach { paragraph ->
-            if (paragraph.length <= 520) scenes.add(paragraph)
-            else paragraph.split(Regex("(?<=[.!?])\\s+")).chunked(2)
-                .map { it.joinToString(" ") }
-                .forEach { if (it.isNotBlank()) scenes.add(it) }
+            val current = StringBuilder()
+            paragraph.split(Regex("\\s+")).forEach { word ->
+                if (word.length > 520) {
+                    if (current.isNotEmpty()) {
+                        scenes.add(current.toString())
+                        current.setLength(0)
+                    }
+                    word.chunked(520).forEach { scenes.add(it) }
+                } else if (current.isNotEmpty() && current.length + word.length + 1 > 520) {
+                    scenes.add(current.toString())
+                    current.setLength(0)
+                    current.append(word)
+                } else {
+                    if (current.isNotEmpty()) current.append(' ')
+                    current.append(word)
+                }
+            }
+            if (current.isNotEmpty()) scenes.add(current.toString())
         }
         return scenes.ifEmpty { listOf(script.take(520)) }
     }
