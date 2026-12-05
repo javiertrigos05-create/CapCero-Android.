@@ -395,7 +395,7 @@ private fun CreativeStudio(activity: MainActivity) {
                             val installedModel = modelFile(activity)
                             Text("Tamaño descargado: ${if (modelReady) formatBytes(installedModel.length()) else "0 B"}. El tamaño en disco no equivale al pico de RAM durante la inferencia.", color = Muted, style = MaterialTheme.typography.bodySmall)
                             Text("Ubicación: ${installedModel.absolutePath}", color = Muted, style = MaterialTheme.typography.bodySmall)
-                            Text("Se guarda en el almacenamiento privado de AICreativeJ y Android lo elimina al desinstalar la aplicación.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Se guarda en la carpeta específica de AICreativeJ dentro del almacenamiento externo de la aplicación. Android la elimina al desinstalarla; no es una carpeta compartida de usuario.", color = Muted, style = MaterialTheme.typography.bodySmall)
                             if (modelReady) OutlinedButton(onClick = { showDeleteDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Eliminar modelo y liberar espacio") }
                             else Button(onClick = {
                                 downloadImageModel(activity, onStatus = { status = it }, onComplete = { modelReady = true; status = "Modelo descargado." })
