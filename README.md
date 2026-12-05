@@ -12,18 +12,18 @@ Aplicación Android nativa en desarrollo para convertir una referencia y un guio
 - Narración española mediante Text-to-Speech del dispositivo únicamente cuando hay una voz española instalada que no requiera conexión; si no existe, el vídeo se exporta sin narración para evitar una voz online.
 - Montaje MP4 con AndroidX Media3 Transformer.
 - Copia del vídeo a la galería del sistema, en Películas/AICreativeJ, y acciones para abrir o compartir.
-- Catálogo de tres variantes cuantizadas de Stable Diffusion 1.5 (Q4_0, Q5_0, Q8_0), con tamaño real del archivo y botón para desinstalar. Solo puede permanecer una variante instalada a la vez; los demás botones quedan bloqueados hasta desinstalarla.
+- Catálogo de dos familias de generación: Stable Diffusion 1.5 (Q4_0 y Q8_0) y SD-Turbo (Q4_0 y Q8_0). Q4/Q8 son niveles de precisión, no motores distintos. Solo puede permanecer un archivo de motor instalado a la vez; los demás botones quedan bloqueados hasta desinstalarlo.
 - Descargas con DownloadManager restringidas a Wi-Fi no medido, sin itinerancia ni redes móviles. La generación local no necesita conexión después de instalar el modelo.
 - Perfil de ejecución en la pantalla Crear: menos hilos, equilibrado o todos los hilos. El ajuste modifica el número de hilos de CPU del backend; el modo de menos hilos no reduce la memoria base que requiere el modelo ni garantiza un ahorro concreto de RAM.
 - División del guion en escenas de hasta 520 caracteres; se conserva el texto y se informa si supera el límite actual de 12 escenas, en lugar de omitir escenas silenciosamente.
 
 ## Modelo local
 
-La integración utiliza variantes de cuantización GGUF del mismo Stable Diffusion 1.5. El catálogo ofrece Q4_0 (1,57 GB), Q5_0 (1,62 GB) y Q8_0 (1,76 GB), según los tamaños publicados por el repositorio del modelo. No son tres arquitecturas diferentes: son archivos alternativos de la misma base, con distintos compromisos de tamaño y precisión. Solo se permite instalar uno a la vez. El archivo se guarda en el directorio privado de archivos externos de la app (`Android/data/<paquete>/files/Download`); desinstalarlo libera espacio sin borrar vídeos. Al desinstalar AICreativeJ, Android elimina también su almacenamiento privado. La inferencia local no necesita una API ni cuenta.
+El catálogo ya no presenta tres cuantizaciones casi idénticas como si fueran motores distintos. Ofrece dos familias: Stable Diffusion 1.5 Q4_0 (~1,57 GB) o Q8_0 (~1,76 GB), y SD-Turbo Q4_0 (~1,85 GB) o Q8_0 (~2,15 GB). SD-Turbo es una variante destilada de otra base, preparada para muestrear en 1–4 pasos; el pipeline de AICreativeJ la configura con 4 pasos, CFG 1.0 y Euler ancestral. Está orientada a velocidad y no garantiza más detalle que SD 1.5. Los tamaños y hashes de SD-Turbo se contrastan con la ficha del conversor GGUF. Solo se permite instalar un archivo de motor a la vez. El archivo se guarda en el directorio privado de archivos externos de la app (`Android/data/<paquete>/files/Download`); desinstalarlo libera espacio sin borrar vídeos. Al desinstalar AICreativeJ, Android elimina también su almacenamiento privado. La inferencia local no necesita una API ni cuenta.
 
 El motor nativo se compila para ARM64 con Android NDK y CMake. El backend actual usa CPU; no se anuncia aceleración NPU para dispositivos MediaTek. El tiempo de generación dependerá del móvil, de la memoria disponible y de los pasos de difusión. El catálogo solo inicia descargas cuando Android informa de una conexión Wi-Fi no medida y configura DownloadManager para aceptar exclusivamente Wi-Fi, sin itinerancia ni redes móviles. Un punto de acceso Wi-Fi podría depender de datos móviles del dispositivo que lo proporciona; Android debe marcar esa red como medida para que la app la rechace.
 
-Los pesos del modelo tienen licencia y condiciones propias, independientes de la licencia MIT del motor de inferencia. Consulta las condiciones del repositorio del modelo antes de redistribuir sus archivos.
+Los pesos de SD 1.5 y SD-Turbo tienen licencias propias, independientes de la licencia del motor de inferencia. SD-Turbo procede de una conversión comunitaria que publica hashes SHA-256 y declara la Stability AI Community License; la aplicación verifica esos hashes al terminar la descarga. Consulta y conserva los avisos/licencias correspondientes antes de redistribuir modelos.
 
 ## Interfaz y rendimiento
 
@@ -68,7 +68,7 @@ Consulta `THIRD_PARTY_NOTICES.md` para los avisos del motor nativo.
 ## Estado de las funciones y límites del motor
 
 ### Funciona en esta rama
-- Generación local de ilustraciones por escena mediante Stable Diffusion 1.5 GGUF en CPU ARM64.
+- Generación local de ilustraciones por escena mediante Stable Diffusion 1.5 GGUF o SD-Turbo GGUF en CPU ARM64. SD-Turbo usa su configuración destilada de cuatro pasos y CFG 1.0.
 - Montaje MP4 con imágenes fijas, movimiento de cámara tipo Ken Burns y narración TTS offline si hay una voz española sin conexión instalada.
 - Exportación 540p, 720p o 1080p y formatos 9:16, 16:9 y 1:1. La resolución final amplía las imágenes generadas; no crea detalle nativo adicional.
 - Biblioteca local de MP4, acceso Abrir/Compartir y lista de proyectos recientes en Inicio.
@@ -84,6 +84,7 @@ Consulta `THIRD_PARTY_NOTICES.md` para los avisos del motor nativo.
 No se debe interpretar el texto de interfaz, el roadmap o la presencia de una preferencia como prueba de que una integración pendiente ya funciona.
 ### Gestión de almacenamiento y ejecución en segundo plano
 - La limpieza elimina solamente la caché propia de AICreativeJ y archivos intermedios huérfanos con nombres de escenas/narración. Conserva los motores instalados y los MP4 terminados. No puede cerrar otras apps ni vaciar la RAM global de Android.
+- SDXL no se ofrece aún como descarga: los paquetes GGUF públicos examinados separan UNet, CLIP y VAE, y no basta descargar el archivo UNet de 1,49 GB. Integrarlo requiere empaquetar y validar todos los componentes y medir si cabe en la RAM física del móvil.
 - En Ajustes se muestran la RAM física total y la disponible, consejos para reducir carga y un acceso a los ajustes de almacenamiento del sistema.
 - La generación se ejecuta mediante un servicio en primer plano con notificación de progreso. Cambiar a otra aplicación no debería detener la tarea mientras Android mantenga el servicio activo. Un cierre forzado, reinicio, presión de memoria o límites del sistema pueden interrumpirla; no hay reanudación automática.
 - Las descargas de motores se restringen a Wi-Fi no medido. La app no descarga por conexión móvil ni itinerancia; los puntos de acceso que Android identifique como Wi-Fi no medido pueden ser una excepción según cómo el sistema clasifique esa red.

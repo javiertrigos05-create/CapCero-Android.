@@ -5,16 +5,20 @@
 La aplicación separa tres decisiones:
 
 1. **Nivel de esfuerzo creativo:** Básico, Medio, Alto, Súper alto, Máximo y Ultra. Ajusta pasos de difusión y resolución interna; no promete una cadena completa de dirección, animación y audio generativo.
-2. **Variante del motor:** catálogo dentro de Crear con Stable Diffusion 1.5 GGUF Q4_0, Q5_0 o Q8_0.
+2. **Familia y cuantización del motor:** catálogo dentro de Crear con Stable Diffusion 1.5 Q4_0/Q8_0 o SD-Turbo Q4_0/Q8_0.
 3. **Perfil de ejecución:** Menos RAM, Equilibrado o Más velocidad.
 
 La resolución de exportación (540p, 720p o 1080p) permanece en Formato de salida. No es el nivel de esfuerzo ni la resolución interna de difusión.
 
 ## Catálogo y exclusión mutua de modelos
 
-Las opciones Q4_0, Q5_0 y Q8_0 son variantes de cuantización de la misma base Stable Diffusion 1.5, no arquitecturas diferentes. Su tamaño de descarga publicado es aproximadamente 1,57 GB, 1,62 GB y 1,76 GB respectivamente. Solo se permite mantener una variante instalada. La aplicación bloquea las otras descargas hasta desinstalar el motor actual y valida la cabecera GGUF y el tamaño mínimo antes de usarlo.
+El catálogo contiene dos familias reales. Stable Diffusion 1.5 ofrece Q4_0 (~1,57 GB) y Q8_0 (~1,76 GB); SD-Turbo ofrece Q4_0 (~1,85 GB) y Q8_0 (~2,15 GB). Q4/Q8 solo distinguen precisión de cuantización dentro de la misma familia. SD-Turbo es una base destilada distinta y está diseñada para 1–4 pasos; AICreativeJ la ejecuta con 4 pasos, CFG 1.0 y Euler ancestral. No debe describirse como una versión de mayor calidad que SD 1.5: su ventaja prevista es la velocidad. Solo se permite mantener un archivo de motor instalado. La aplicación bloquea las otras descargas hasta desinstalar el actual y valida la cabecera GGUF; para SD-Turbo también valida tamaño exacto y SHA-256.
 
 La descarga del modelo se realiza con Android DownloadManager, restringida a Wi-Fi y con redes móviles e itinerancia deshabilitadas. También se rechazan conexiones que Android identifique como medidas. La inferencia local y la voz TTS seleccionada no necesitan una conexión de red; si no hay voz española offline instalada, el vídeo se exporta sin narración.
+
+### Modelos de mayor tamaño pendientes
+
+SDXL no se añade como un botón de descarga todavía. Las conversiones GGUF públicas revisadas distribuyen los componentes UNet, CLIP y VAE por separado; el archivo UNet Q4_K_S de ~1,49 GB no es por sí solo un SDXL completo. El checkpoint SDXL completo en safetensors ronda 6,94 GB y exigiría revisar memoria y soporte de formato. Para incorporarlo se debe empaquetar/validar el conjunto completo, adaptar el cargador y probar memoria pico, velocidad y temperatura en el móvil real. No se debe mostrar como motor descargable hasta superar esas pruebas.
 
 ## Perfiles de ejecución reales
 
@@ -47,9 +51,10 @@ El backend actual usa CPU ARM64. No se anuncia aceleración GPU/NPU ni offload a
 ## Estado de esta rama
 
 Implementado en código:
-- Catálogo de tres variantes cuantizadas SD 1.5.
+- Catálogo de dos familias: SD 1.5 Q4/Q8 y SD-Turbo Q4/Q8.
 - Regla de un solo modelo instalado y desinstalación antes de cambiarlo.
-- Validación de archivo GGUF para evitar usar descargas incompletas.
+- Validación de cabecera GGUF para evitar usar descargas incompletas; SD-Turbo además tiene tamaño y SHA-256 verificados.
+- Configuración específica de SD-Turbo: cuatro pasos, CFG 1.0 y sampler Euler ancestral.
 - Descargas exclusivamente por Wi-Fi no medido, sin itinerancia ni redes móviles.
 - Perfiles de ejecución conectados a `n_threads`; Menos RAM usa además 384 × 576.
 - Limpieza de caché y archivos temporales propios, sin borrar motores ni vídeos.
