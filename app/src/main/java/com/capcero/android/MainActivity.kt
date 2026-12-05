@@ -5,6 +5,7 @@ import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -573,14 +574,31 @@ private fun saveVideoToGallery(context: Context, file: File): Uri? {
     } catch (_: Throwable) { context.contentResolver.delete(uri, null, null); null }
 }
 private fun shareVideo(activity: MainActivity, file: File, savedUri: Uri?) {
-    val uri = savedUri ?: FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file)
-    val intent = Intent(Intent.ACTION_SEND).apply { type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-    activity.startActivity(Intent.createChooser(intent, "Compartir vídeo"))
+    runCatching {
+        require(file.isFile) { "El vídeo ya no está disponible." }
+        val uri = savedUri ?: FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "video/mp4"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        activity.startActivity(Intent.createChooser(intent, "Compartir vídeo"))
+    }.onFailure {
+        Toast.makeText(activity, it.message ?: "No se pudo compartir el vídeo.", Toast.LENGTH_LONG).show()
+    }
 }
 private fun openVideo(activity: MainActivity, file: File, savedUri: Uri?) {
-    val uri = savedUri ?: FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file)
-    val intent = Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, "video/mp4"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-    activity.startActivity(intent)
+    runCatching {
+        require(file.isFile) { "El vídeo ya no está disponible." }
+        val uri = savedUri ?: FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "video/mp4")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        activity.startActivity(Intent.createChooser(intent, "Abrir vídeo con"))
+    }.onFailure {
+        Toast.makeText(activity, it.message ?: "No se pudo abrir el vídeo. Instala un reproductor compatible.", Toast.LENGTH_LONG).show()
+    }
 }
 
 private fun readMemoryInfo(activity: Context): Pair<Float, Float> {
