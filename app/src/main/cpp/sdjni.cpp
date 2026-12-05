@@ -1,0 +1,110 @@
+#include <jni.h>
+#include <android/log.h>
+#include <cstdint>
+#include <vector>
+#include "stable-diffusion.h"
+
+#define LOG_TAG "AICreativeJ"
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+
+struct ProgressBridge {
+    JNIEnv* env;
+    jobject listener;
+    jmethodID method;
+};
+
+static void on_diffusion_progress(int step, int steps, float, void* user_data) {
+    auto* bridge = static_cast<ProgressBridge*>(user_data);
+    if (bridge == nullptr || bridge->env == nullptr || bridge->listener == nullptr || bridge->method == nullptr) return;
+    bridge->env->CallVoidMethod(bridge->listener, bridge->method, static_cast<jint>(step), static_cast<jint>(steps));
+    if (bridge->env->ExceptionCheck()) {
+        bridge->env->ExceptionDescribe();
+        bridge->env->ExceptionClear();
+    }
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_capcero_android_NativeDiffusionGenerator_nativeCreateContext(
+    JNIEnv* env, jobject, jstring jModelPath) {
+    const char* modelPath = env->GetStringUTFChars(jModelPath, nullptr);
+    if (modelPath == nullptr) return 0;
+    sd_ctx_params_t params;
+    sd_ctx_params_init(&params);
+    params.model_path = modelPath;
+    sd_ctx_t* ctx = new_sd_ctx(&params);
+    env->ReleaseStringUTFChars(jModelPath, modelPath);
+    if (ctx == nullptr) {
+        LOGE("Could not load Stable Diffusion model context");
+        return 0;
+    }
+    return reinterpret_cast<jlong>(ctx);
+}
+
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_capcero_android_NativeDiffusionGenerator_nativeGenerateImage(
+    JNIEnv* env, jobject, jlong contextHandle, jstring jPrompt,
+    jint steps, jlong seed, jint width, jint height, jobject progressListener) {
+    auto* ctx = reinterpret_cast<sd_ctx_t*>(contextHandle);
+    if (ctx == nullptr) return nullptr;
+
+    const char* prompt = env->GetStringUTFChars(jPrompt, nullptr);
+    if (prompt == nullptr) return nullptr;
+
+    sd_img_gen_params_t params;
+    sd_img_gen_params_init(&params);
+    params.prompt = prompt;
+    params.negative_prompt = "text, watermark, subtitles, logo, low quality, blurry";
+    params.width = width;
+    params.height = height;
+    params.seed = static_cast<int64_t>(seed);
+    params.batch_count = 1;
+    params.sample_params.sample_steps = steps;
+
+    jobject globalListener = nullptr;
+    ProgressBridge bridge{env, nullptr, nullptr};
+    if (progressListener != nullptr) {
+        globalListener = env->NewGlobalRef(progressListener);
+        bridge.listener = globalListener;
+        jclass listenerClass = env->GetObjectClass(progressListener);
+        bridge.method = env->GetMethodID(listenerClass, "onProgress", "(II)V");
+        env->DeleteLocalRef(listenerClass);
+    }
+
+    sd_set_progress_callback(on_diffusion_progress, progressListener != nullptr ? &bridge : nullptr);
+    sd_image_t* images = nullptr;
+    int count = 0;
+    const bool ok = generate_image(ctx, &params, &images, &count);
+    sd_set_progress_callback(nullptr, nullptr);
+
+    if (globalListener != nullptr) env->DeleteGlobalRef(globalListener);
+    env->ReleaseStringUTFChars(jPrompt, prompt);
+
+    if (!ok || images == nullptr || count < 1) {
+        LOGE("Image generation failed");
+        if (images) free_sd_images(images, count);
+        return nullptr;
+    }
+
+    const sd_image_t& image = images[0];
+    const int pixelCount = static_cast<int>(image.width * image.height);
+    jintArray result = env->NewIntArray(pixelCount);
+    if (result != nullptr) {
+        std::vector<jint> pixels(pixelCount);
+        for (int i = 0; i < pixelCount; ++i) {
+            const uint8_t r = image.data[i * image.channel];
+            const uint8_t g = image.channel > 1 ? image.data[i * image.channel + 1] : r;
+            const uint8_t b = image.channel > 2 ? image.data[i * image.channel + 2] : r;
+            pixels[i] = static_cast<jint>(0xFF000000u | (r << 16) | (g << 8) | b);
+        }
+        env->SetIntArrayRegion(result, 0, pixelCount, pixels.data());
+    }
+    free_sd_images(images, count);
+    return result;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_capcero_android_NativeDiffusionGenerator_nativeReleaseContext(
+    JNIEnv*, jobject, jlong contextHandle) {
+    auto* ctx = reinterpret_cast<sd_ctx_t*>(contextHandle);
+    if (ctx != nullptr) free_sd_ctx(ctx);
+}
