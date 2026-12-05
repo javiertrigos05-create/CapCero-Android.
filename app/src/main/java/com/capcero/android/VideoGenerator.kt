@@ -389,6 +389,17 @@ class VideoGenerator(private val context: Context) {
             if (result != TextToSpeech.SUCCESS) exportWithAudio(null)
             else postStatus(onStatus, "Narrando el guion y montando las escenas…")
         }
+        val cancellationPoll = object : Runnable {
+            override fun run() {
+                if (completed.get()) return
+                if (cancellationRequested.get()) {
+                    cancelNarration(tts)
+                    return
+                }
+                mainHandler.postDelayed(this, 300L)
+            }
+        }
+        mainHandler.post(cancellationPoll)
     }
 
     private fun exportVideo(
