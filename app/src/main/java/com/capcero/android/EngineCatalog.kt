@@ -44,8 +44,8 @@ enum class EngineVariant(
 
 enum class EngineRuntimeProfile(val label: String, val description: String) {
     LOW_RAM(
-        "Menos consumo (2 hilos)",
-        "Reduce el trabajo paralelo y puede moderar la memoria temporal, pero no reduce la RAM base que necesita el modelo. Puede tardar más."
+        "Menos RAM (2 hilos + 384 × 576)",
+        "Baja la resolución interna y limita los hilos para reducir la memoria de trabajo. El modelo sigue cargado en RAM y el ahorro real depende del dispositivo."
     ),
     BALANCED(
         "Equilibrado",
@@ -64,6 +64,9 @@ enum class EngineRuntimeProfile(val label: String, val description: String) {
             SPEED -> cores
         }
     }
+
+    fun effectiveResolution(requested: String): String =
+        if (this == LOW_RAM) "384 × 576" else requested
 }
 
 fun engineModelFile(context: Context, variant: EngineVariant): File {
