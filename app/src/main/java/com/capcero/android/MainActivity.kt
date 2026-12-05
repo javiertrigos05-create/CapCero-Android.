@@ -716,7 +716,7 @@ private fun StudioCard(title: String, subtitle: String? = null, content: @Compos
 }
 
 private fun modelFile(context: Context): File =
-    installedEngineModel(context)?.let { engineModelFile(context, it) } ?: engineModelFile(context, EngineVariant.Q8_0)
+    installedEngineModel(context)?.let { engineModelFile(context, it) } ?: engineModelFile(context, EngineVariant.SD15_Q4)
 
 private fun isWifiUnmeteredAvailable(context: Context): Boolean {
     val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
