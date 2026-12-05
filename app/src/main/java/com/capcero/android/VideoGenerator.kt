@@ -110,13 +110,16 @@ class VideoGenerator(private val context: Context) {
                 val diffusion = NativeDiffusionGenerator(modelFile)
                 val sceneTimes = mutableListOf<Long>()
                 try {
-                    sceneFiles = scenes.mapIndexed { index, scene ->
+                    val generatedScenes = mutableListOf<File>()
+                    sceneFiles = generatedScenes
+                    val seedBase = (title + "|" + reference).hashCode().toLong()
+                    scenes.forEachIndexed { index, scene ->
                         val started = System.currentTimeMillis()
                         postStatus(onStatus, "Generando imagen ${index + 1} de ${scenes.size} (${style.label})…")
                         val prompt = buildVisualPrompt(title, scene, reference, style, index, scenes.size, aspectRatio)
                         val bitmap = diffusion.generate(
                             prompt,
-                            (prompt.hashCode().toLong() shl 1) xor index.toLong(),
+                            seedBase + index.toLong() * 1_000_003L,
                             steps.coerceIn(8, 30),
                             dimensions.first,
                             dimensions.second,
@@ -150,12 +153,12 @@ class VideoGenerator(private val context: Context) {
                         } finally {
                             bitmap.recycle()
                         }
+                        generatedScenes.add(file)
                         sceneTimes.add(System.currentTimeMillis() - started)
                         val done = index + 1
                         val avg = sceneTimes.average().toLong()
                         val eta = avg * (scenes.size - done)
                         postProgress(onProgress, GenerationProgress((done * 80f / scenes.size).toInt(), "Imágenes completadas: $done/${scenes.size}", eta))
-                        file
                     }
                 } finally {
                     diffusion.close()
@@ -190,6 +193,7 @@ class VideoGenerator(private val context: Context) {
             "visual scene ${index + 1} of $total from the story '${title.take(100)}': " +
             "creative direction: $cleanReference. Scene description: $cleanScene. " +
             "Clear subject, coherent environment, strong visual storytelling, " +
+            "consistent art direction, recurring character appearance, coherent color palette and world details across the full sequence, " +
             "professional composition, no text, no subtitles, no captions, no watermark."
     }
 
@@ -305,7 +309,7 @@ class VideoGenerator(private val context: Context) {
                 }
                 val perSceneDurationMs = narrationDurationMs
                     ?.div(sceneFiles.size.coerceAtLeast(1))
-                    ?.coerceAtLeast(2_500L)
+                    ?.coerceAtLeast(500L)
                     ?: 5_000L
 
                 val outputSize = outputDimensions(aspectRatio, outputQuality)
