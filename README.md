@@ -56,3 +56,8 @@ GitHub Actions:
 4. Ejecuta Gradle y genera el APK debug.
 
 Consulta `THIRD_PARTY_NOTICES.md` para los avisos del motor nativo.
+
+
+## Identidad visual AICreativeJ
+- El icono oficial adjunto está integrado como icono adaptativo de Android (incluye variante redonda y recurso alternativo para versiones anteriores).
+- La cabecera de la aplicación reutiliza la misma ilustración como marca visual.
