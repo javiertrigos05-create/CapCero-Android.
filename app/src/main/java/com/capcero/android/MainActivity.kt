@@ -63,9 +63,9 @@ private enum class SpeedMode(
 }
 
 private enum class ResourcePreference(val label: String, val description: String) {
-    STORAGE("Priorizar almacenamiento", "Permite usar más archivos auxiliares o caché en disco cuando el motor lo admita."),
-    RAM("Priorizar RAM", "Prioriza configuraciones que mantengan más recursos en memoria si el motor las ofrece."),
-    BALANCED("Equilibrado", "Busca un compromiso entre RAM, almacenamiento y velocidad.")
+    STORAGE("Priorizar almacenamiento", "Preferencia guardada; todavía no modifica el uso real de memoria del motor actual."),
+    RAM("Priorizar RAM", "Preferencia guardada; todavía no modifica el uso real de memoria del motor actual."),
+    BALANCED("Equilibrado", "Preferencia guardada; todavía no modifica el uso real de memoria del motor actual.")
 }
 
 @OptIn(UnstableApi::class)
@@ -395,7 +395,7 @@ private fun CreativeStudio(activity: MainActivity) {
                                     }
                                 }
                             }
-                            Text(resourcePreference.description, color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text(resourcePreference.description + " La estrategia efectiva requiere soporte de offload/caché en el backend, aún no conectado.", color = Muted, style = MaterialTheme.typography.bodySmall)
                             Divider(color = Color(0xFF343A58))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(checked = imageAcceleration, onCheckedChange = {
