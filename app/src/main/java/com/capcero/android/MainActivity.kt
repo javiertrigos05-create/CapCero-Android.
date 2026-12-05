@@ -377,7 +377,7 @@ private fun CreativeStudio(activity: MainActivity) {
                                             putExtra(GenerationForegroundService.EXTRA_STYLE, selectedStyle.name)
                                             putExtra(GenerationForegroundService.EXTRA_MODEL_PATH, engineModelFile(activity, selectedEngine).absolutePath)
                                             putExtra(GenerationForegroundService.EXTRA_STEPS, steps.toInt())
-                                            putExtra(GenerationForegroundService.EXTRA_RESOLUTION, resolution)
+                                            putExtra(GenerationForegroundService.EXTRA_RESOLUTION, engineRuntimeProfile.effectiveResolution(resolution))
                                             putExtra(GenerationForegroundService.EXTRA_ASPECT_RATIO, aspectRatio)
                                             putExtra(GenerationForegroundService.EXTRA_OUTPUT_QUALITY, outputQuality)
                                             putExtra(GenerationForegroundService.EXTRA_CPU_THREADS, engineRuntimeProfile.cpuThreads())
