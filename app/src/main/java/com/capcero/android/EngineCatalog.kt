@@ -35,6 +35,14 @@ enum class EngineVariant(
         "1,76 GB",
         "Misma base que el compacto, con cuantización menos agresiva. No es otra arquitectura."
     ),
+    SD15_F16(
+        "Stable Diffusion 1.5 · Precisión F16",
+        "F16",
+        "stable-diffusion-v1-5-pruned-emaonly-f16.gguf",
+        "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-f16.gguf",
+        "2,13 GB",
+        "Pesos F16 con mucha menos cuantización. Ocupa más y puede exigir más memoria; no cambia la arquitectura."
+    ),
     SD_TURBO_Q4(
         "SD-Turbo · Rápido",
         "Q4_0",
