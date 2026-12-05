@@ -59,6 +59,12 @@ private enum class SpeedMode(
     ULTRA("Ultra", 30, "640 × 960", 16, 8, "Exige el máximo al motor y puede cerrar la app si falta memoria.")
 }
 
+private enum class ResourcePreference(val label: String, val description: String) {
+    STORAGE("Priorizar almacenamiento", "Permite usar más archivos auxiliares o caché en disco cuando el motor lo admita."),
+    RAM("Priorizar RAM", "Prioriza configuraciones que mantengan más recursos en memoria si el motor las ofrece."),
+    BALANCED("Equilibrado", "Busca un compromiso entre RAM, almacenamiento y velocidad.")
+}
+
 @OptIn(UnstableApi::class)
 @Composable
 private fun CreativeStudio(activity: MainActivity) {
@@ -71,6 +77,9 @@ private fun CreativeStudio(activity: MainActivity) {
     var selectedStyle by remember { mutableStateOf(VideoStyle.CINEMATIC) }
     var styleExpanded by remember { mutableStateOf(false) }
     var speed by remember { mutableStateOf(SpeedMode.values().firstOrNull { it.name == prefs.getString("speed", "BALANCED") } ?: SpeedMode.MEDIUM) }
+    var resourcePreference by remember { mutableStateOf(ResourcePreference.values().firstOrNull { it.name == prefs.getString("resource_preference", "BALANCED") } ?: ResourcePreference.BALANCED) }
+    var resourceMenuExpanded by remember { mutableStateOf(false) }
+    var imageAcceleration by remember { mutableStateOf(prefs.getBoolean("image_acceleration", false)) }
     var steps by remember { mutableFloatStateOf(prefs.getInt("steps", speed.steps).toFloat()) }
     var status by remember { mutableStateOf("Tus ideas, convertidas en historias visuales.") }
     var busy by remember { mutableStateOf(false) }
@@ -324,9 +333,43 @@ private fun CreativeStudio(activity: MainActivity) {
                                 }
                             }
                             Divider(color = Color(0xFF343A58))
+                            Text("Preferencia de recursos", fontWeight = FontWeight.SemiBold)
+                            Box {
+                                OutlinedButton(onClick = { resourceMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(resourcePreference.label)
+                                    Spacer(Modifier.weight(1f))
+                                    Text("▾")
+                                }
+                                DropdownMenu(expanded = resourceMenuExpanded, onDismissRequest = { resourceMenuExpanded = false }) {
+                                    ResourcePreference.values().forEach { option ->
+                                        DropdownMenuItem(
+                                            text = { Column { Text(option.label); Text(option.description, color = Muted, style = MaterialTheme.typography.bodySmall) } },
+                                            onClick = {
+                                                resourcePreference = option
+                                                prefs.edit().putString("resource_preference", option.name).apply()
+                                                resourceMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Text(resourcePreference.description, color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Divider(color = Color(0xFF343A58))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = imageAcceleration, onCheckedChange = {
+                                    imageAcceleration = it
+                                    prefs.edit().putBoolean("image_acceleration", it).apply()
+                                })
+                                Column(Modifier.weight(1f)) {
+                                    Text("Mejorar velocidad de generación de imagen", fontWeight = FontWeight.SemiBold)
+                                    Text("Preferencia guardada; la aceleración efectiva se activará cuando el motor seleccionado la admita.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            Text(if (imageAcceleration) "Consumo adicional: pendiente de medir para este motor y dispositivo. No se muestra una cifra estimada sin pruebas." else "Aceleración adicional desactivada.", color = if (imageAcceleration) Color(0xFFFFD18B) else Muted, style = MaterialTheme.typography.bodySmall)
+                            Divider(color = Color(0xFF343A58))
                             Text("RAM recomendada para ${selectedProfile.label}", fontWeight = FontWeight.SemiBold)
-                            Text("Memoria detectada ahora: ${"%.1f".format(freeRamGb)} GB libres de ${"%.1f".format(totalRamGb)} GB físicos.", color = Cyan)
-                            Text("No mostraremos mínimos de RAM inventados: el consumo real depende del modelo, resolución, backend y escenas. Los umbrales se fijarán después de pruebas reales. La RAM extendida no equivale a RAM física.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
+                            Text("Memoria física disponible ahora: ${"%.1f".format(freeRamGb)} GB libres de ${"%.1f".format(totalRamGb)} GB.", color = Cyan)
+                            Text("No se asignan requisitos fijos por nivel todavía: el consumo depende del modelo, cuantización, resolución, backend y carga térmica. Se medirán picos reales por motor antes de recomendar RAM. La RAM extendida no equivale a RAM física.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                             Divider(color = Color(0xFF343A58))
                             Text("Ajuste manual de pasos: ${steps.toInt()}", fontWeight = FontWeight.SemiBold)
                             Slider(value = steps, onValueChange = { steps = it },
