@@ -1,6 +1,6 @@
 # IA-J-Creative
 
-Aplicación Android nativa para convertir un guion aprobado en un vídeo vertical MP4 con escenas ilustradas mediante generación local de imágenes.
+Aplicación Android nativa en desarrollo para convertir una referencia y un guion aprobado en un vídeo MP4 con escenas ilustradas y montaje local.
 
 ## Arquitectura actual en desarrollo
 
@@ -24,11 +24,11 @@ Los pesos del modelo tienen licencia y condiciones propias, independientes de la
 
 ## Interfaz y rendimiento
 
-Los seis niveles de esfuerzo son Básico (8 pasos, 384×576), Medio (12, 384×576), Alto (16, 512×768), Súper alto (20, 512×768), Máximo (26, 640×960) y Ultra (30, 640×960). Los niveles son perfiles orientativos de cálculo, no una garantía de calidad. Se muestra una recomendación aproximada de RAM física total y RAM libre: Básico 4/2 GB; Medio 6/2 GB; Alto 8/3 GB; Súper alto 8/4 GB; Máximo 12/6 GB; Ultra 16/8 GB. Estas cifras son umbrales conservadores estimados, no mínimos certificados ni resultados de pruebas de rendimiento en todos los dispositivos. La aplicación consulta la memoria libre y la memoria física total disponibles en Android. La RAM extendida no equivale a RAM física.
+Los seis niveles de esfuerzo actuales modifican principalmente los pasos de difusión y la resolución de las imágenes fuente. Todavía no controlan una cadena completa de dirección creativa, animación, música, efectos y montaje. No se mostrarán mínimos de RAM como si estuvieran medidos: la aplicación consulta memoria física y libre, y los umbrales se fijarán después de pruebas reales en dispositivos. La RAM extendida no equivale a RAM física.
 
 El motor nativo mantiene un único contexto Stable Diffusion cargado durante todas las escenas del mismo vídeo y lo libera al terminar. Así evita volver a cargar el modelo para cada escena. El callback nativo `sd_set_progress_callback` informa de los pasos de difusión; la app traduce el avance de cada escena al progreso global de la fase de imágenes. La fase de imágenes ocupa 0–80 %, narración 82–85 % y exportación MP4 85–99 %, con 100 % al terminar. El tiempo restante es una estimación que puede cambiar según la velocidad real del dispositivo.
 
-La pantalla principal adopta una navegación móvil con Inicio, Crear, Mis vídeos y Ajustes. Los ajustes permiten elegir perfiles Rápido (12 pasos), Equilibrado (20) y Máxima calidad (28), además de un control manual de 8 a 30 pasos. Estos valores se aplican al número de pasos de difusión de cada imagen. Más pasos aumentan el tiempo de cálculo y pueden elevar el uso de memoria, pero no garantizan una mejora visual. La resolución del motor sigue fija en 512 × 768. El backend actual usa CPU ARM64 y no ofrece controles de NPU/GPU o hilos.
+La pantalla principal adopta una navegación móvil con Inicio, Crear, Mis vídeos y Ajustes. Los ajustes permiten elegir seis niveles de esfuerzo y modificar manualmente pasos y resolución de las imágenes fuente. Más pasos pueden aumentar el tiempo de cálculo, pero no garantizan una mejora visual. El backend actual usa CPU ARM64 y no ofrece controles de NPU/GPU.
 
 La referencia gráfica AICreativeJ se ha generado como concepto visual, pero aún no está empaquetada como recurso gráfico dentro del APK.
 
@@ -36,11 +36,13 @@ La referencia gráfica AICreativeJ se ha generado como concepto visual, pero aú
 
 La generación comunica el avance por etapas. El porcentaje de imágenes se actualiza con los pasos reales de difusión de cada escena; la exportación se consulta mediante Media3 Transformer. El tiempo restante es una estimación, no una cuenta atrás garantizada.
 
+La exportación permite elegir 9:16 vertical, 16:9 horizontal o 1:1 cuadrado, y 540p, 720p o 1080p. Media3 Presentation adapta el encuadre y escala el material al tamaño de salida. Esto define la resolución del MP4, pero no añade detalle real a las imágenes de origen ni convierte imágenes fijas en animación generativa. El recorte 9:16 puede cortar parte de las imágenes 2:3 originales.
+
 Más pasos o píxeles pueden consumir más RAM y tiempo; no garantizan mejores resultados. La inferencia sigue ejecutándose en CPU ARM64.
 
 ## Alcance y limitaciones
 
-Esta versión genera imágenes fijas distintas para las escenas y las monta como secuencia visual con narración. No es todavía un modelo de generación de vídeo fotograma a fotograma: no promete movimiento real de personajes, sincronización labial, música automática, subtítulos temporizados ni continuidad perfecta entre imágenes. Esas capacidades requieren motores y pruebas adicionales.
+Esta versión genera imágenes fijas distintas para las escenas y las monta como secuencia visual con narración. No es todavía un modelo de generación de vídeo fotograma a fotograma: no promete movimiento generativo de personajes, sincronización labial, música automática, efectos sonoros ni continuidad perfecta entre imágenes. Las futuras mejoras deben separar dirección creativa (gancho, historia y storyboard), animación/movimiento, audio (voz, música y efectos), efectos visuales y exportación. La memoria de aciertos y errores por estilo aún no está implementada.
 
 El selector de estilo configura los prompts visuales. La integración actual no depende de ChatGPT ni Claude por API y no cobra por generación; el modelo se descarga una vez. La calidad y velocidad de la imagen dependen del modelo elegido y del hardware.
 
