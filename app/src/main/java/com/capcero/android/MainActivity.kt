@@ -522,7 +522,7 @@ private fun CreativeStudio(activity: MainActivity) {
                             if (cleanupMessage.isNotBlank()) Text(cleanupMessage, color = Muted, style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(
                                 onClick = {
-                                    runCatching { activity.startActivity(Intent(Settings.ACTION_STORAGE_SETTINGS)) }
+                                    runCatching { activity.startActivity(Intent("android.settings.INTERNAL_STORAGE_SETTINGS")) }
                                         .onFailure { status = "No se pudieron abrir los ajustes de almacenamiento." }
                                 },
                                 modifier = Modifier.fillMaxWidth()
