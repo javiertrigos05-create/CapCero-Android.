@@ -233,9 +233,26 @@ private fun CreativeStudio(activity: MainActivity) {
                                 Text(if (busy) "Generando…" else "Crear vídeo MP4")
                             }
                             if (busy) {
-                                LinearProgressIndicator(progress = { generationPercent / 100f }, modifier = Modifier.fillMaxWidth())
-                                Text("$generationPercent% · $generationStage", fontWeight = FontWeight.SemiBold)
-                                Text(remainingMs?.let { "Tiempo estimado restante: ${formatDuration(it)}" } ?: "Calculando tiempo restante…", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(18.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("PROGRESO DEL VÍDEO", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                            Spacer(Modifier.weight(1f))
+                                            Text("$generationPercent%", color = Cyan, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+                                        }
+                                        LinearProgressIndicator(progress = { generationPercent / 100f }, modifier = Modifier.fillMaxWidth())
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (!progressKnown || (!generationStage.contains("paso") && !generationStage.contains("Exportando") && generationPercent < 100)) {
+                                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                                Spacer(Modifier.width(8.dp))
+                                            }
+                                            Text(generationStage, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                        }
+                                        Text("Tiempo transcurrido: ${formatDuration(generationElapsedSeconds * 1000L)}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        Text(remainingMs?.let { "Tiempo restante estimado: ${formatDuration(it)}" } ?: "Calculando tiempo restante…", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        Text("El porcentaje de imágenes se actualiza con los pasos reales del modelo.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
                             Text(status, color = Muted, style = MaterialTheme.typography.bodySmall)
                             exportedFile?.let { file ->
@@ -253,39 +270,44 @@ private fun CreativeStudio(activity: MainActivity) {
                     }
                     AppTab.SETTINGS -> {
                         HeroHeader(compact = true)
-                        StudioCard("Ajustes del motor visual", "Controla el equilibrio entre velocidad y detalle.") {
-                            Text("Perfil de rendimiento", fontWeight = FontWeight.SemiBold)
+                        StudioCard("Ajustes del motor visual", "Elige cuánto esfuerzo dedicar a cada imagen.") {
+                            val selectedProfile = speed
+                            Text("Nivel de esfuerzo", fontWeight = FontWeight.SemiBold)
                             SpeedMode.values().forEach { mode ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     RadioButton(selected = speed == mode, onClick = {
-                                        speed = mode; steps = mode.steps.toFloat()
-                                        resolution = when (mode) {
-                                            SpeedMode.FAST -> "384 × 576"
-                                            SpeedMode.BALANCED -> "512 × 768"
-                                            SpeedMode.QUALITY -> "640 × 960"
-                                        }
+                                        speed = mode
+                                        steps = mode.steps.toFloat()
+                                        resolution = mode.resolution
                                         prefs.edit().putString("speed", mode.name).putInt("steps", mode.steps).putString("resolution", resolution).apply()
                                     })
                                     Column(Modifier.weight(1f)) {
                                         Text(mode.label, fontWeight = FontWeight.SemiBold)
+                                        Text("${mode.steps} pasos · ${mode.resolution}", color = Muted, style = MaterialTheme.typography.labelSmall)
                                         Text(mode.description, color = Muted, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
                             Divider(color = Color(0xFF343A58))
-                            Text("Potencia / pasos de generación: ${steps.toInt()}", fontWeight = FontWeight.SemiBold)
+                            Text("RAM recomendada para ${selectedProfile.label}", fontWeight = FontWeight.SemiBold)
+                            Text("RAM física orientativa: ${selectedProfile.recommendedTotalRamGb} GB o más", color = Cyan)
+                            Text("RAM libre recomendada antes de generar: ${selectedProfile.recommendedFreeRamGb} GB", color = Cyan)
+                            Text("Tu móvil ahora: ${"%.1f".format(freeRamGb)} GB libres de ${"%.1f".format(totalRamGb)} GB físicos detectados.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Son recomendaciones aproximadas, no requisitos certificados. La RAM extendida no equivale a RAM física y no garantiza que el nivel Ultra funcione.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
+                            Divider(color = Color(0xFF343A58))
+                            Text("Ajuste manual de pasos: ${steps.toInt()}", fontWeight = FontWeight.SemiBold)
                             Slider(value = steps, onValueChange = { steps = it },
                                 onValueChangeFinished = { prefs.edit().putInt("steps", steps.toInt()).apply() },
                                 valueRange = 8f..30f, steps = 21)
-                            Text("Más pasos pueden mejorar el refinamiento, pero no garantizan una imagen mejor. Aumentan el tiempo de cálculo y pueden elevar el uso de RAM. La resolución depende del perfil seleccionado.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
-                            Text("Resolución de imagen", fontWeight = FontWeight.SemiBold)
+                            Text("Más pasos pueden mejorar el refinamiento, pero no garantizan una imagen mejor. También aumentan el tiempo de cálculo.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Resolución manual", fontWeight = FontWeight.SemiBold)
                             listOf("384 × 576", "512 × 768", "640 × 960").forEach { size ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     RadioButton(selected = resolution == size, onClick = { resolution = size; prefs.edit().putString("resolution", size).apply() })
-                                    Text(when(size) { "384 × 576" -> "Rápida · menos memoria"; "512 × 768" -> "Estándar · recomendada"; else -> "Alta · mucha más RAM y tiempo" })
+                                    Text(when(size) { "384 × 576" -> "Baja · más rápida"; "512 × 768" -> "Media · equilibrada"; else -> "Alta · mayor consumo de RAM" })
                                 }
                             }
-                            Text("La resolución alta puede aumentar mucho la memoria necesaria y provocar cierres en Android. Si la app se cierra, vuelve a 512 × 768 o 384 × 576. El motor actual usa CPU ARM64; no hay aceleración GPU/NPU configurable.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
+                            Text("El motor actual usa CPU ARM64. No hay un control real de GPU/NPU disponible en esta integración.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                         }
                         StudioCard("Modelo instalado") {
                             Text("Stable Diffusion 1.5 · ${if (modelReady) "instalado" else "no instalado"}")
@@ -425,6 +447,14 @@ private fun openVideo(activity: MainActivity, file: File, savedUri: Uri?) {
     val uri = savedUri ?: FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file)
     val intent = Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, "video/mp4"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     activity.startActivity(intent)
+}
+
+private fun readMemoryInfo(activity: Context): Pair<Float, Float> {
+    val manager = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    val info = ActivityManager.MemoryInfo()
+    manager.getMemoryInfo(info)
+    val gb = 1024.0 * 1024.0 * 1024.0
+    return Pair((info.availMem / gb).toFloat(), (info.totalMem / gb).toFloat())
 }
 
 private fun formatDuration(ms: Long): String {
