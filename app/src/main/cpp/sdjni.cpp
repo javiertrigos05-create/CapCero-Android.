@@ -25,12 +25,13 @@ static void on_diffusion_progress(int step, int steps, float, void* user_data) {
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_capcero_android_NativeDiffusionGenerator_nativeCreateContext(
-    JNIEnv* env, jobject, jstring jModelPath) {
+    JNIEnv* env, jobject, jstring jModelPath, jint cpuThreads) {
     const char* modelPath = env->GetStringUTFChars(jModelPath, nullptr);
     if (modelPath == nullptr) return 0;
     sd_ctx_params_t params;
     sd_ctx_params_init(&params);
     params.model_path = modelPath;
+    params.n_threads = cpuThreads > 0 ? cpuThreads : 0;
     sd_ctx_t* ctx = new_sd_ctx(&params);
     env->ReleaseStringUTFChars(jModelPath, modelPath);
     if (ctx == nullptr) {
