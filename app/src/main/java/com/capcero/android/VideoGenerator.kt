@@ -2,6 +2,7 @@ package com.capcero.android
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
@@ -15,6 +16,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Effects
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -27,6 +29,8 @@ import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.PI
+import kotlin.math.cos
 
 data class GenerationProgress(val percent: Int, val stage: String, val remainingMs: Long?)
 
@@ -251,8 +255,14 @@ class VideoGenerator(private val context: Context) {
         fun exportWithAudio(file: File?) {
             if (!completed.compareAndSet(false, true)) return
             runCatching { tts.shutdown() }
-            postProgress(onProgress, GenerationProgress(85, "Narración lista · exportando vídeo", null))
-            exportVideo(sceneFiles, file?.takeIf { it.exists() && it.length() > 0L },
+            val usableAudio = file?.takeIf { it.exists() && it.length() > 0L }
+            if (usableAudio == null) {
+                postStatus(onStatus, "Aviso: el servicio de voz no está disponible; se exportará el vídeo sin narración.")
+            } else {
+                postStatus(onStatus, "Narración lista. Aplicando movimiento y exportando vídeo…")
+            }
+            postProgress(onProgress, GenerationProgress(85, if (usableAudio == null) "Exportando vídeo sin narración" else "Narración lista · exportando vídeo", null))
+            exportVideo(sceneFiles, usableAudio,
                 outputDir, jobId, aspectRatio, outputQuality, onStatus, onProgress, onComplete, onError)
         }
 
@@ -318,12 +328,26 @@ class VideoGenerator(private val context: Context) {
                     outputSize.second,
                     Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
                 )
-                val videoItems = sceneFiles.map { image ->
+                val sceneDurationUs = perSceneDurationMs * 1_000L
+                val videoItems = sceneFiles.mapIndexed { index, image ->
                     val item = MediaItem.Builder().setUri(Uri.fromFile(image))
                         .setImageDurationMs(perSceneDurationMs).build()
+                    val direction = if (index % 2 == 0) 1f else -1f
+                    val motion = MatrixTransformation { presentationTimeUs ->
+                        val progress = (presentationTimeUs.toFloat() / sceneDurationUs.toFloat())
+                            .coerceIn(0f, 1f)
+                        val eased = ((1.0 - cos(progress * PI)) / 2.0).toFloat()
+                        val scale = 1.035f + 0.045f * eased
+                        val horizontalShift = direction * (eased - 0.5f) * 0.035f
+                        val verticalShift = -direction * (eased - 0.5f) * 0.025f
+                        Matrix().apply {
+                            postScale(scale, scale)
+                            postTranslate(horizontalShift, verticalShift)
+                        }
+                    }
                     EditedMediaItem.Builder(item)
                         .setFrameRate(30)
-                        .setEffects(Effects(emptyList(), listOf(framing)))
+                        .setEffects(Effects(emptyList(), listOf(framing, motion)))
                         .build()
                 }
                 val sequences = mutableListOf(EditedMediaItemSequence.Builder(videoItems).build())
