@@ -2,41 +2,75 @@ package com.capcero.android
 
 import android.graphics.Bitmap
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+
+fun interface DiffusionProgressListener {
+    fun onProgress(step: Int, totalSteps: Int)
+}
 
 /**
- * Real, offline text-to-image generation using the MIT-licensed stable-diffusion.cpp runtime.
- * The model weights are downloaded separately by the user and never bundled in the APK.
+ * Keeps one Stable Diffusion context alive for the complete scene batch.
+ * This avoids reloading the 1.7 GB model for every image.
  */
-class NativeDiffusionGenerator(private val modelFile: File) {
+class NativeDiffusionGenerator(private val modelFile: File) : AutoCloseable {
+    private val closed = AtomicBoolean(false)
+    private val nativeContext: Long
 
-    fun generate(prompt: String, seed: Long, steps: Int = 20, width: Int = 512, height: Int = 768): Bitmap {
+    init {
         check(nativeAvailable) { "El motor de difusión nativo no está disponible en esta compilación." }
         check(modelFile.exists() && modelFile.length() > 0L) {
-            "No se encuentra el modelo de imágenes. Descárgalo desde CapCero."
+            "No se encuentra el modelo de imágenes. Descárgalo antes de generar."
         }
-        require(width in listOf(384, 512, 640) && height in listOf(576, 768, 960)) { "Resolución no compatible." }
-        val pixels = nativeTxt2Img(
-            modelFile.absolutePath,
+        nativeContext = nativeCreateContext(modelFile.absolutePath)
+        check(nativeContext != 0L) {
+            "No se pudo cargar el modelo Stable Diffusion. Comprueba el archivo y la memoria disponible."
+        }
+    }
+
+    fun generate(
+        prompt: String,
+        seed: Long,
+        steps: Int = 20,
+        width: Int = 512,
+        height: Int = 768,
+        progressListener: DiffusionProgressListener? = null
+    ): Bitmap {
+        check(!closed.get()) { "El motor de imágenes ya se ha cerrado." }
+        require(width in listOf(384, 512, 640) && height in listOf(576, 768, 960)) {
+            "Resolución no compatible."
+        }
+        val pixels = nativeGenerateImage(
+            nativeContext,
             prompt,
             steps.coerceIn(8, 30),
             seed,
             width,
             height,
-        ) ?: error("El modelo no pudo generar la imagen. Prueba con menos pasos o revisa el modelo descargado.")
+            progressListener
+        ) ?: error("El modelo no pudo generar la imagen. Prueba con un nivel de esfuerzo inferior o revisa el modelo.")
         check(pixels.size == width * height) { "El motor devolvió una imagen incompleta." }
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
             setPixels(pixels, 0, width, 0, 0, width, height)
         }
     }
 
-    private external fun nativeTxt2Img(
-        modelPath: String,
+    override fun close() {
+        if (closed.compareAndSet(false, true)) nativeReleaseContext(nativeContext)
+    }
+
+    private external fun nativeCreateContext(modelPath: String): Long
+
+    private external fun nativeGenerateImage(
+        contextHandle: Long,
         prompt: String,
         steps: Int,
         seed: Long,
         width: Int,
         height: Int,
+        progressListener: DiffusionProgressListener?
     ): IntArray?
+
+    private external fun nativeReleaseContext(contextHandle: Long)
 
     companion object {
         val nativeAvailable: Boolean = runCatching {
