@@ -1,5 +1,6 @@
 package com.capcero.android
 
+import android.app.DownloadManager
 import android.content.Context
 import android.os.Environment
 import java.io.File
@@ -74,8 +75,62 @@ fun engineModelFile(context: Context, variant: EngineVariant): File {
     return File(directory, variant.fileName)
 }
 
-fun installedEngineModels(context: Context): List<EngineVariant> =
-    EngineVariant.values().filter { isValidGgufModel(engineModelFile(context, it)) }
+/**
+ * Reconciles the persisted DownloadManager request before treating a file as installed.
+ * A partial GGUF file must never become selectable just because its header was written.
+ */
+fun hasActiveEngineDownload(context: Context): Boolean {
+    val prefs = context.getSharedPreferences("creative_settings", Context.MODE_PRIVATE)
+    val downloadId = prefs.getLong("active_model_download_id", -1L)
+    if (downloadId <= 0L) return false
+
+    val variant = runCatching {
+        EngineVariant.valueOf(prefs.getString("active_model_download_variant", "").orEmpty())
+    }.getOrNull()
+    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    val cursor = runCatching {
+        manager.query(DownloadManager.Query().setFilterById(downloadId))
+    }.getOrNull()
+
+    if (cursor == null) {
+        variant?.let { engineModelFile(context, it).delete() }
+        prefs.edit().remove("active_model_download_id").remove("active_model_download_variant").apply()
+        return false
+    }
+
+    val state = try {
+        if (!cursor.moveToFirst()) null
+        else cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+    } catch (_: Throwable) {
+        null
+    } finally {
+        cursor.close()
+    }
+
+    return when (state) {
+        DownloadManager.STATUS_PENDING,
+        DownloadManager.STATUS_RUNNING,
+        DownloadManager.STATUS_PAUSED -> true
+
+        DownloadManager.STATUS_SUCCESSFUL -> {
+            prefs.edit().remove("active_model_download_id").remove("active_model_download_variant").apply()
+            false
+        }
+
+        DownloadManager.STATUS_FAILED, null -> {
+            variant?.let { engineModelFile(context, it).delete() }
+            prefs.edit().remove("active_model_download_id").remove("active_model_download_variant").apply()
+            false
+        }
+
+        else -> true
+    }
+}
+
+fun installedEngineModels(context: Context): List<EngineVariant> {
+    if (hasActiveEngineDownload(context)) return emptyList()
+    return EngineVariant.values().filter { isValidGgufModel(engineModelFile(context, it)) }
+}
 
 fun installedEngineModel(context: Context): EngineVariant? =
     installedEngineModels(context).firstOrNull()
