@@ -7,6 +7,8 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.PowerManager
+import android.app.ActivityManager
 import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
@@ -108,6 +110,18 @@ class VideoGenerator(private val context: Context) {
                 check(availableBytes >= estimatedWorkspaceBytes) {
                     "Espacio insuficiente para generar con seguridad. Libera espacio e inténtalo de nuevo. " +
                         "Disponible: ${formatStorage(availableBytes)}; recomendado antes de empezar: ${formatStorage(estimatedWorkspaceBytes)}."
+                }
+                val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                val memoryInfo = ActivityManager.MemoryInfo()
+                activityManager.getMemoryInfo(memoryInfo)
+                if (memoryInfo.lowMemory) {
+                    postStatus(onStatus, "Aviso: Android indica que queda poca memoria libre. Cierra otras aplicaciones antes de continuar si notas lentitud.")
+                }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                    if (powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
+                        postStatus(onStatus, "Aviso térmico: el dispositivo está muy caliente. Deja que se enfríe antes de una generación larga.")
+                    }
                 }
                 postStatus(onStatus, "Almacenamiento comprobado. Cargando el modelo visual en memoria…")
                 postProgress(onProgress, GenerationProgress(0, "Cargando modelo · preparando motor", null))
@@ -372,6 +386,11 @@ class VideoGenerator(private val context: Context) {
                             exportFinished.set(true)
                             sceneFiles.forEach { it.delete() }
                             audioFile?.delete()
+                            if (!output.isFile || output.length() <= 0L) {
+                                output.delete()
+                                onError("La exportación terminó sin producir un MP4 válido. Vuelve a intentarlo.")
+                                return
+                            }
                             postProgress(onProgress, GenerationProgress(100, "Vídeo terminado", 0L))
                             onComplete(output)
                         }
