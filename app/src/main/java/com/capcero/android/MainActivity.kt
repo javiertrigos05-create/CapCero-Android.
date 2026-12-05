@@ -140,6 +140,7 @@ private fun CreativeStudio(activity: MainActivity) {
                 status = intent.getStringExtra(GenerationForegroundService.EXTRA_STATUS) ?: status
                 generationPercent = intent.getIntExtra(GenerationForegroundService.EXTRA_PERCENT, generationPercent)
                 generationStage = intent.getStringExtra(GenerationForegroundService.EXTRA_STAGE) ?: generationStage
+                progressKnown = generationPercent > 0 || generationPercent == 100
                 val remaining = intent.getLongExtra(GenerationForegroundService.EXTRA_REMAINING_MS, -1L)
                 remainingMs = if (remaining >= 0L) remaining else null
                 if (!busy) {
@@ -566,21 +567,6 @@ private fun HeroHeader(compact: Boolean = false) {
         )
         Text("AICreativeJ", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
         Text("Convierte tus ideas en vídeos épicos", color = Muted, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
-private fun ModelStatusCard(ready: Boolean, modelSizeBytes: Long, onDelete: () -> Unit, onDownload: () -> Unit) {
-    StudioCard("Motor visual", "Stable Diffusion 1.5 · ${if (ready) "Instalado" else "Pendiente"}") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("▦", color = Violet, style = MaterialTheme.typography.displaySmall)
-            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(if (ready) "Modelo listo" else "Modelo no instalado", fontWeight = FontWeight.SemiBold)
-                Text("Espacio ocupado: ${if (ready) formatBytes(modelSizeBytes) else "0 B"}", color = Muted, style = MaterialTheme.typography.bodySmall)
-            }
-            if (ready) OutlinedButton(onClick = onDelete) { Text("Eliminar") } else Button(onClick = onDownload) { Text("Descargar") }
-        }
-        if (ready) LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF22D36A))
     }
 }
 
