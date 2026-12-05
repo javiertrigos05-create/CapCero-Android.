@@ -6,7 +6,7 @@ import android.os.Environment
 import java.io.File
 
 /**
- * Two genuinely different model families. Q4/Q8 are precision variants inside each family.
+ * Three genuinely different generation choices: standard SD 1.5, DreamShaper LCM and SD-Turbo. The catalog avoids near-identical quantization duplicates.
  */
 enum class EngineVariant(
     val label: String,
@@ -28,22 +28,8 @@ enum class EngineVariant(
         "1,57 GB",
         "Motor generalista para escenas detalladas. Menor descarga; más compresión de pesos."
     ),
-    SD15_Q8(
-        "Stable Diffusion 1.5 · Alta precisión",
-        "Q8_0",
-        "stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf",
-        "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf",
-        "1,76 GB",
-        "Misma base que el compacto, con cuantización menos agresiva. No es otra arquitectura."
-    ),
-    SD15_F16(
-        "Stable Diffusion 1.5 · Precisión F16",
-        "F16",
-        "stable-diffusion-v1-5-pruned-emaonly-f16.gguf",
-        "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-f16.gguf",
-        "2,13 GB",
-        "Pesos F16 con mucha menos cuantización. Ocupa más y puede exigir más memoria; no cambia la arquitectura."
-    ),
+
+
     DREAMSHAPER_LCM_Q4(
         "DreamShaper LCM · Rápido realista",
         "Q4_0 + LCM",
@@ -67,24 +53,7 @@ enum class EngineVariant(
         "d069ef2b2d3d5c2465662d706c242a1016db56163c109bd7e3008a94cdd00359",
         true
     ),
-    SD_TURBO_Q8(
-        "SD-Turbo · Rápido alta precisión",
-        "Q8_0",
-        "sd_turbo_q8_0.gguf",
-        "https://huggingface.co/samoudi/sd-turbo-gguf/resolve/main/sd_turbo_q8_0.gguf",
-        "2,15 GB",
-        "La misma arquitectura Turbo con mayor precisión de cuantización. Prioriza rapidez de muestreo; no es el motor de máximo detalle.",
-        2_149_136_352L,
-        "604cfbd79e72706884027ea9e883c2daf9b243598b71daa19b15871f6d8dc15f",
-        true
-    )
-}
 
-enum class EngineRuntimeProfile(val label: String, val description: String) {
-    LOW_RAM(
-        "Menos RAM (2 hilos + 384 × 576)",
-        "Baja la resolución interna y limita los hilos para reducir la memoria de trabajo. El modelo sigue cargado en RAM y el ahorro real depende del dispositivo."
-    ),
     BALANCED(
         "Equilibrado",
         "Usa aproximadamente la mitad de los procesadores lógicos disponibles."
