@@ -12,6 +12,8 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.Effects
+import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -52,6 +54,8 @@ class VideoGenerator(private val context: Context) {
         modelFile: File,
         steps: Int = 20,
         resolution: String = "512 × 768",
+        aspectRatio: String = "9:16",
+        outputQuality: String = "720p",
         onStatus: (String) -> Unit,
         onProgress: (GenerationProgress) -> Unit,
         onComplete: (File) -> Unit,
@@ -142,7 +146,7 @@ class VideoGenerator(private val context: Context) {
                 }
                 postStatus(onStatus, "Imágenes terminadas. Preparando narración…")
                 postProgress(onProgress, GenerationProgress(82, "Preparando narración", null))
-                createNarrationAndExport(script, sceneFiles, outputDir, jobId, onStatus, onProgress, onComplete, onError)
+                createNarrationAndExport(script, sceneFiles, outputDir, jobId, aspectRatio, outputQuality, onStatus, onProgress, onComplete, onError)
             } catch (error: Throwable) {
                 sceneFiles.forEach { it.delete() }
                 postError(onError, error.message ?: "No se pudieron generar las escenas.")
@@ -185,6 +189,8 @@ class VideoGenerator(private val context: Context) {
         sceneFiles: List<File>,
         outputDir: File,
         jobId: String,
+        aspectRatio: String,
+        outputQuality: String,
         onStatus: (String) -> Unit,
         onProgress: (GenerationProgress) -> Unit,
         onComplete: (File) -> Unit,
@@ -199,7 +205,7 @@ class VideoGenerator(private val context: Context) {
             runCatching { tts.shutdown() }
             postProgress(onProgress, GenerationProgress(85, "Narración lista · exportando vídeo", null))
             exportVideo(sceneFiles, file?.takeIf { it.exists() && it.length() > 0L },
-                outputDir, jobId, onStatus, onProgress, onComplete, onError)
+                outputDir, jobId, aspectRatio, outputQuality, onStatus, onProgress, onComplete, onError)
         }
 
         tts = TextToSpeech(context) { status ->
@@ -231,6 +237,8 @@ class VideoGenerator(private val context: Context) {
         audioFile: File?,
         outputDir: File,
         jobId: String,
+        aspectRatio: String,
+        outputQuality: String,
         onStatus: (String) -> Unit,
         onProgress: (GenerationProgress) -> Unit,
         onComplete: (File) -> Unit,
@@ -256,10 +264,19 @@ class VideoGenerator(private val context: Context) {
                     ?.coerceAtLeast(2_500L)
                     ?: 5_000L
 
+                val outputSize = outputDimensions(aspectRatio, outputQuality)
+                val framing = Presentation.createForWidthAndHeight(
+                    outputSize.first,
+                    outputSize.second,
+                    Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+                )
                 val videoItems = sceneFiles.map { image ->
                     val item = MediaItem.Builder().setUri(Uri.fromFile(image))
                         .setImageDurationMs(perSceneDurationMs).build()
-                    EditedMediaItem.Builder(item).setFrameRate(30).build()
+                    EditedMediaItem.Builder(item)
+                        .setFrameRate(30)
+                        .setEffects(Effects(emptyList(), listOf(framing)))
+                        .build()
                 }
                 val sequences = mutableListOf(EditedMediaItemSequence.Builder(videoItems).build())
                 if (audioFile != null) {
@@ -319,6 +336,19 @@ class VideoGenerator(private val context: Context) {
                 audioFile?.delete()
                 onError(error.message ?: "Error al montar el vídeo.")
             }
+        }
+    }
+
+    private fun outputDimensions(aspectRatio: String, quality: String): Pair<Int, Int> {
+        val base = when (quality) {
+            "540p" -> 540
+            "1080p" -> 1080
+            else -> 720
+        }
+        return when (aspectRatio) {
+            "16:9" -> base * 16 / 9 to base
+            "1:1" -> base to base
+            else -> base to base * 16 / 9
         }
     }
 
