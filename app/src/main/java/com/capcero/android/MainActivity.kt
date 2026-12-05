@@ -111,6 +111,8 @@ private fun CreativeStudio(activity: MainActivity) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     var exportedFile by remember { mutableStateOf<File?>(null) }
     var savedUri by remember { mutableStateOf<Uri?>(null) }
+    var videoRefresh by remember { mutableIntStateOf(0) }
+    val libraryVideos = remember(tab, videoRefresh) { if (tab == AppTab.VIDEOS) listVideoFiles(activity) else emptyList() }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Violet, secondary = Cyan, background = Ink, surface = Panel,
@@ -266,8 +268,8 @@ private fun CreativeStudio(activity: MainActivity) {
                                         Thread {
                                             val uri = saveVideoToGallery(activity, file)
                                             activity.runOnUiThread {
-                                                busy = false; savedUri = uri
-                                                status = if (uri != null) "Vídeo guardado en Películas/AICreativeJ." else "MP4 creado; no se pudo copiar a la galería."
+                                                busy = false; savedUri = uri; videoRefresh++
+                                                status = if (uri != null) "Vídeo guardado en Películas/AICreativeJ." else "MP4 creado; no se pudo copiar a la galería. Sigue disponible en Mis vídeos."
                                             }
                                         }.start()
                                     },
@@ -307,9 +309,31 @@ private fun CreativeStudio(activity: MainActivity) {
                     }
                     AppTab.VIDEOS -> {
                         HeroHeader(compact = true)
-                        StudioCard("Mis vídeos y proyectos", "El historial completo y el aprendizaje por proyecto se conectarán aquí.") {
-                            Text("Todavía no hay un catálogo persistente de proyectos en esta versión.", color = Muted)
-                            Text("Los registros de errores y aciertos por estilo están pendientes de implementar.", color = Muted)
+                        StudioCard("Mi biblioteca", "Vídeos MP4 guardados localmente en este dispositivo.") {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("${libraryVideos.size} ${if (libraryVideos.size == 1) "vídeo" else "vídeos"}", color = Cyan, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = { videoRefresh++ }) { Text("Actualizar") }
+                            }
+                            if (libraryVideos.isEmpty()) {
+                                Text("Todavía no hay vídeos exportados. Cuando termines tu primera generación, aparecerá aquí.", color = Muted)
+                            } else {
+                                libraryVideos.forEach { video ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(16.dp)) {
+                                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Text(video.name, fontWeight = FontWeight.SemiBold)
+                                            Text("${formatBytes(video.length())} · ${formatVideoDate(video.lastModified())}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                OutlinedButton(onClick = { openVideo(activity, video, null) }, modifier = Modifier.weight(1f)) { Text("Abrir") }
+                                                Button(onClick = { shareVideo(activity, video, null) }, modifier = Modifier.weight(1f)) { Text("Compartir") }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        StudioCard("Proyectos y aprendizaje", "La biblioteca ya detecta los MP4 exportados. El historial editable de guiones y el aprendizaje automático por estilo siguen pendientes.") {
+                            Text("Los vídeos permanecen en el almacenamiento específico de AICreativeJ y se eliminan al desinstalar la aplicación, salvo las copias guardadas en la galería.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     AppTab.SETTINGS -> {
@@ -518,6 +542,15 @@ private fun downloadImageModel(activity: MainActivity, onStatus: (String) -> Uni
     handler.post(poll)
 }
 
+private fun listVideoFiles(activity: MainActivity): List<File> {
+    val directory = File(activity.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: activity.filesDir, "AICreativeJ")
+    return directory.listFiles { file -> file.isFile && file.extension.equals("mp4", ignoreCase = true) }
+        ?.sortedByDescending { it.lastModified() }
+        ?: emptyList()
+}
+
+private fun formatVideoDate(timestamp: Long): String =
+    java.text.DateFormat.getDateTimeInstance().format(java.util.Date(timestamp))
 private fun saveVideoToGallery(context: Context, file: File): Uri? {
     if (!file.exists() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
     val values = ContentValues().apply {
