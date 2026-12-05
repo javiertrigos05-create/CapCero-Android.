@@ -13,7 +13,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import androidx.core.app.ServiceCompat
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -85,7 +84,8 @@ class GenerationForegroundService : Service() {
                 else -> 0
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification("Preparando el motor visual…", 0, true), serviceType)
+                // Use the platform overload so Android receives the declared foreground-service type.
+                startForeground(NOTIFICATION_ID, buildNotification("Preparando el motor visual…", 0, true), serviceType)
             } else {
                 startForeground(NOTIFICATION_ID, buildNotification("Preparando el motor visual…", 0, true))
             }
