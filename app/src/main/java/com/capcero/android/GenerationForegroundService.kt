@@ -50,6 +50,7 @@ class GenerationForegroundService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val started = AtomicBoolean(false)
+    private val cancellationRequested = AtomicBoolean(false)
     private lateinit var notificationManager: NotificationManager
     private var cpuWakeLock: PowerManager.WakeLock? = null
 
@@ -135,6 +136,7 @@ class GenerationForegroundService : Service() {
                 aspectRatio = aspectRatio,
                 outputQuality = outputQuality,
                 cpuThreads = cpuThreads,
+                cancellationRequested = cancellationRequested,
                 onStatus = { message ->
                     publishState(true, message, null, null, null)
                 },
@@ -229,6 +231,7 @@ class GenerationForegroundService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
+        cancellationRequested.set(true)
         finishWithError(
             "Android alcanzó el límite de tiempo del servicio en segundo plano. La generación se ha detenido; inicia una nueva cuando puedas.",
             startId
@@ -256,6 +259,7 @@ class GenerationForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        cancellationRequested.set(true)
         releaseCpuWakeLock()
         super.onDestroy()
     }
