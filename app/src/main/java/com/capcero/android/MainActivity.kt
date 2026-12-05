@@ -583,6 +583,9 @@ private fun EngineCatalogCard(
 ) {
     var catalogExpanded by remember { mutableStateOf(false) }
     var runtimeMenuExpanded by remember { mutableStateOf(false) }
+    val appContext = LocalContext.current
+    val memoryManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    val memoryInfo = remember { ActivityManager.MemoryInfo().also { memoryManager.getMemoryInfo(it) } }
 
     StudioCard("05 · Motor visual", "Elige una variante y un perfil de ejecución. Solo se permite un modelo instalado a la vez.") {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -628,6 +631,21 @@ private fun EngineCatalogCard(
         }
         Text("${runtimeProfile.cpuThreads()} hilos de CPU configurados en este dispositivo.", color = Cyan, style = MaterialTheme.typography.bodySmall)
         Text(runtimeProfile.description, color = Muted, style = MaterialTheme.typography.bodySmall)
+        Text(
+            "RAM disponible ahora: " + formatBytes(memoryInfo.availMem) + " de " + formatBytes(memoryInfo.totalMem) +
+                if (memoryInfo.lowMemory) " · Android detecta poca memoria libre." else "",
+            color = if (memoryInfo.lowMemory) Color(0xFFFFD18B) else Muted,
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            when (runtimeProfile) {
+                EngineRuntimeProfile.LOW_RAM -> "Perfil conservador: limita hilos y resolución. No descarga el modelo de la RAM."
+                EngineRuntimeProfile.BALANCED -> "Perfil equilibrado: mitad de los hilos lógicos y resolución solicitada."
+                EngineRuntimeProfile.SPEED -> "Perfil rápido: todos los hilos lógicos. Puede elevar temperatura y consumo; no garantiza más velocidad en todos los móviles."
+            },
+            color = Muted,
+            style = MaterialTheme.typography.bodySmall
+        )
         Text("Las descargas solo funcionan por Wi-Fi no medido. No se permite usar datos móviles ni itinerancia.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
         if (downloadBusy) {
             LinearProgressIndicator(progress = { downloadPercent / 100f }, modifier = Modifier.fillMaxWidth())
@@ -655,6 +673,17 @@ private fun EngineCatalogCard(
                                 Text(variant.label, fontWeight = FontWeight.Bold)
                                 Text("${variant.downloadSizeLabel} de descarga", color = Cyan, style = MaterialTheme.typography.labelMedium)
                                 Text(variant.description, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                Text(variant.memoryNote, color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    when (variant) {
+                                        EngineVariant.SD15_Q8 -> "Perfil de calidad: más precisión de pesos que Q4. La diferencia visual no está medida todavía."
+                                        EngineVariant.SD_TURBO_Q4 -> "Perfil de velocidad: destilado y pocos pasos; puede sacrificar detalle fino."
+                                        EngineVariant.DREAMSHAPER_LCM_Q4 -> "Perfil de estilo: realismo estilizado y muestreo LCM de pocos pasos."
+                                        else -> "Perfil de uso general: menor tamaño de descarga y más margen de almacenamiento."
+                                    },
+                                    color = Cyan,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                                 when {
                                     installedEngine == variant -> {
                                         Text("Instalado · es el único motor permitido actualmente.", color = Color(0xFF76E0A2), style = MaterialTheme.typography.bodySmall)
