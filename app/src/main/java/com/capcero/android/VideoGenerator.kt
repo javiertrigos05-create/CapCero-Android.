@@ -482,9 +482,14 @@ class VideoGenerator(private val context: Context) {
                 val transformer = Transformer.Builder(context)
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                            exportFinished.set(true)
+                            if (!exportFinished.compareAndSet(false, true)) return
                             sceneFiles.forEach { it.delete() }
                             audioFile?.delete()
+                            if (cancellationRequested.get()) {
+                                output.delete()
+                                onError("Generación cancelada durante la exportación del MP4.")
+                                return
+                            }
                             if (!output.isFile || output.length() <= 0L) {
                                 output.delete()
                                 onError("La exportación terminó sin producir un MP4 válido. Vuelve a intentarlo.")
@@ -499,11 +504,15 @@ class VideoGenerator(private val context: Context) {
                             exportResult: ExportResult,
                             exportException: ExportException
                         ) {
-                            exportFinished.set(true)
+                            if (!exportFinished.compareAndSet(false, true)) return
                             output.delete()
                             sceneFiles.forEach { it.delete() }
                             audioFile?.delete()
-                            onError("No se pudo exportar el MP4: ${exportException.message ?: "error multimedia"}.")
+                            if (cancellationRequested.get()) {
+                                onError("Generación cancelada durante la exportación del MP4.")
+                            } else {
+                                onError("No se pudo exportar el MP4: ${exportException.message ?: "error multimedia"}.")
+                            }
                         }
                     }).build()
                 transformer.start(composition, output.absolutePath)
