@@ -5,14 +5,14 @@
 La aplicación separa tres decisiones:
 
 1. **Nivel de esfuerzo creativo:** Básico, Medio, Alto, Súper alto, Máximo y Ultra. Ajusta pasos de difusión y resolución interna; no promete una cadena completa de dirección, animación y audio generativo.
-2. **Familia y cuantización del motor:** catálogo dentro de Crear con Stable Diffusion 1.5 Q4_0/Q8_0 o SD-Turbo Q4_0/Q8_0.
+2. **Familia y cuantización del motor:** catálogo dentro de Crear con Stable Diffusion 1.5 Q4_0/Q8_0/F16 o SD-Turbo Q4_0/Q8_0.
 3. **Perfil de ejecución:** Menos RAM, Equilibrado o Más velocidad.
 
 La resolución de exportación (540p, 720p o 1080p) permanece en Formato de salida. No es el nivel de esfuerzo ni la resolución interna de difusión.
 
 ## Catálogo y exclusión mutua de modelos
 
-El catálogo contiene dos familias reales. Stable Diffusion 1.5 ofrece Q4_0 (~1,57 GB) y Q8_0 (~1,76 GB); SD-Turbo ofrece Q4_0 (~1,85 GB) y Q8_0 (~2,15 GB). Q4/Q8 solo distinguen precisión de cuantización dentro de la misma familia. SD-Turbo es una base destilada distinta y está diseñada para 1–4 pasos; AICreativeJ la ejecuta con 4 pasos, CFG 1.0 y Euler ancestral. No debe describirse como una versión de mayor calidad que SD 1.5: su ventaja prevista es la velocidad. Solo se permite mantener un archivo de motor instalado. La aplicación bloquea las otras descargas hasta desinstalar el actual y valida la cabecera GGUF; para SD-Turbo también valida tamaño exacto y SHA-256.
+El catálogo contiene dos familias reales. Stable Diffusion 1.5 ofrece Q4_0 (~1,57 GB), Q8_0 (~1,76 GB) y F16 (~2,13 GB); SD-Turbo ofrece Q4_0 (~1,85 GB) y Q8_0 (~2,15 GB). Q4/Q8 solo distinguen precisión de cuantización dentro de la misma familia. SD-Turbo es una base destilada distinta y está diseñada para 1–4 pasos; AICreativeJ la ejecuta con 4 pasos, CFG 1.0 y Euler ancestral. No debe describirse como una versión de mayor calidad que SD 1.5: su ventaja prevista es la velocidad. Solo se permite mantener un archivo de motor instalado. La aplicación bloquea las otras descargas hasta desinstalar el actual y valida la cabecera GGUF; para SD-Turbo también valida tamaño exacto y SHA-256.
 
 La descarga del modelo se realiza con Android DownloadManager, restringida a Wi-Fi y con redes móviles e itinerancia deshabilitadas. También se rechazan conexiones que Android identifique como medidas. La inferencia local y la voz TTS seleccionada no necesitan una conexión de red; si no hay voz española offline instalada, el vídeo se exporta sin narración.
 
