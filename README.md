@@ -77,7 +77,7 @@ Consulta `THIRD_PARTY_NOTICES.md` para los avisos del motor nativo.
 ### No está implementado todavía
 - ChatGPT/Claude conectados: no hay cliente API ni OAuth en esta versión. Para activarlos se necesita elegir proveedor, autenticación autorizada y un sistema seguro de gestión de credenciales. No se deben incluir claves privadas dentro del APK.
 - Vídeo generativo real: el motor actual produce imágenes fijas; Ken Burns solo mueve la cámara sobre ellas. Se necesita integrar y probar un modelo de vídeo compatible con Android o un proveedor externo.
-- Cancelación, reanudación fiable y recuperación de una generación tras cierre forzado, reinicio o detención del servicio por Android. El servicio en primer plano mantiene la generación al cambiar a otra app mientras Android lo permita; no garantiza ejecución si el sistema termina el proceso.
+- Cancelación cooperativa parcial: el servicio propaga una señal y el generador la comprueba antes de empezar, entre escenas y antes de iniciar narración/exportación. No interrumpe una inferencia JNI que ya esté ejecutándose ni cancela todavía de forma completa una síntesis TTS o una exportación Media3 en curso. Tampoco hay reanudación fiable ni recuperación tras cierre forzado, reinicio o terminación del servicio por Android. El servicio en primer plano mantiene la generación al cambiar a otra app mientras Android lo permita; no garantiza ejecución si el sistema termina el proceso.
 - Aceleración GPU/NPU y descarga de capas a disco. El perfil de hilos controla la concurrencia de CPU, pero todavía no implementa offload ni un límite fijo de RAM.
 - Aprendizaje automático de estilo y memoria de proyectos; la biblioteca guarda vídeos, no entrena ni aprende de ellos.
 
