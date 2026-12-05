@@ -1,6 +1,5 @@
 package com.capcero.android
 
-import android.Manifest
 import android.app.ActivityManager
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
@@ -8,7 +7,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.widget.Toast
@@ -308,6 +306,23 @@ private fun CreativeStudio(activity: MainActivity) {
                             }
                             Text("720p y 1080p son resoluciones de exportación. La imagen generada por el modelo se amplía para encajar; ampliarla no crea detalle nuevo ni equivale a generar imágenes nativas a esa resolución.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                         }
+                        StudioCard("05 · Nivel de esfuerzo", "Ajusta cuánto trabajo dedica el motor a cada imagen. Más esfuerzo requiere más tiempo y recursos; no cambia la resolución final del MP4 ni garantiza por sí solo un mejor resultado.") {
+                            SpeedMode.values().forEach { mode ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = speed == mode, onClick = {
+                                        speed = mode
+                                        steps = mode.steps.toFloat()
+                                        resolution = mode.resolution
+                                        prefs.edit().putString("speed", mode.name).putInt("steps", mode.steps).putString("resolution", resolution).apply()
+                                    })
+                                    Column(Modifier.weight(1f)) {
+                                        Text(mode.label, fontWeight = FontWeight.SemiBold)
+                                        Text("${mode.steps} pasos · resolución interna ${mode.resolution}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        Text(mode.description, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
                         EngineCatalogCard(
                             installedEngine = installedEngine,
                             runtimeProfile = engineRuntimeProfile,
@@ -352,13 +367,7 @@ private fun CreativeStudio(activity: MainActivity) {
                         )
                         StudioCard("06 · Generación", "Puedes cambiar de aplicación: el servicio en primer plano seguirá generando y mostrará el avance en una notificación.") {
                             Button(onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    status = "Activa las notificaciones y vuelve a pulsar Crear vídeo para ver el progreso en segundo plano."
-                                    activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4217)
-                                } else {
-                                    val selectedEngine = installedEngineModel(activity)
+                                val selectedEngine = installedEngineModel(activity)
                                     if (selectedEngine == null) {
                                         modelReady = false
                                         status = "Instala primero un motor desde el catálogo."
@@ -399,7 +408,6 @@ private fun CreativeStudio(activity: MainActivity) {
                                             status = "No se pudo iniciar el servicio en segundo plano: ${error.message ?: "error desconocido"}"
                                         }
                                     }
-                                }
                             }, enabled = approved && modelReady && !busy && !engineDownloadBusy, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (busy) "Generando en segundo plano…" else "Crear vídeo MP4")
                             }
@@ -463,39 +471,8 @@ private fun CreativeStudio(activity: MainActivity) {
                     }
                     AppTab.SETTINGS -> {
                         HeroHeader(compact = true)
-                        StudioCard("Ajustes del motor visual", "Elige cuánto esfuerzo dedicar a cada imagen.") {
-                            val selectedProfile = speed
-                            Text("Nivel de esfuerzo", fontWeight = FontWeight.SemiBold)
-                            SpeedMode.values().forEach { mode ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(selected = speed == mode, onClick = {
-                                        speed = mode
-                                        steps = mode.steps.toFloat()
-                                        resolution = mode.resolution
-                                        prefs.edit().putString("speed", mode.name).putInt("steps", mode.steps).putString("resolution", resolution).apply()
-                                    })
-                                    Column(Modifier.weight(1f)) {
-                                        Text(mode.label, fontWeight = FontWeight.SemiBold)
-                                        Text("${mode.steps} pasos · ${mode.resolution}", color = Muted, style = MaterialTheme.typography.labelSmall)
-                                        Text(mode.description, color = Muted, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                }
-                            }
-                            Divider(color = Color(0xFF343A58))
-                            Text("Los perfiles de consumo de RAM y velocidad se configuran ahora junto al motor visual, dentro de Crear.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                            Divider(color = Color(0xFF343A58))
-                            Text("Ajuste manual de pasos: ${steps.toInt()}", fontWeight = FontWeight.SemiBold)
-                            Slider(value = steps, onValueChange = { steps = it },
-                                onValueChangeFinished = { prefs.edit().putInt("steps", steps.toInt()).apply() },
-                                valueRange = 8f..30f, steps = 21)
-                            Text("Más pasos pueden mejorar el refinamiento, pero no garantizan una imagen mejor. También aumentan el tiempo de cálculo.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                            Text("Resolución manual", fontWeight = FontWeight.SemiBold)
-                            listOf("384 × 576", "512 × 768", "640 × 960").forEach { size ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(selected = resolution == size, onClick = { resolution = size; prefs.edit().putString("resolution", size).apply() })
-                                    Text(when(size) { "384 × 576" -> "Baja · más rápida"; "512 × 768" -> "Media · equilibrada"; else -> "Alta · mayor consumo de RAM" })
-                                }
-                            }
+                        StudioCard("Ajustes del motor visual", "Preferencias técnicas del motor y del dispositivo.") {
+                            Text("El nivel de esfuerzo se selecciona en Crear, antes de generar cada vídeo.", color = Muted, style = MaterialTheme.typography.bodySmall)
                             Text("El motor actual usa CPU ARM64. No hay un control real de GPU/NPU disponible en esta integración.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                         }
                         StudioCard("Formato predeterminado") {
