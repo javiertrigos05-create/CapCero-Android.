@@ -107,7 +107,7 @@ private fun CreativeStudio(activity: MainActivity) {
             totalRamGb = memory.second
         }
     }
-    var modelReady by remember { mutableStateOf(modelFile(activity).exists() && modelFile(activity).length() > 0L) }
+    var modelReady by remember { mutableStateOf(isValidModelFile(modelFile(activity))) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var exportedFile by remember { mutableStateOf<File?>(null) }
     var savedUri by remember { mutableStateOf<Uri?>(null) }
@@ -421,7 +421,7 @@ private fun CreativeStudio(activity: MainActivity) {
         text = { Text("Se eliminará el archivo local de Stable Diffusion. La aplicación y los vídeos exportados no se borrarán.") },
         confirmButton = { TextButton(onClick = {
             val deleted = modelFile(activity).delete()
-            modelReady = modelFile(activity).exists() && modelFile(activity).length() > 0L
+            modelReady = isValidModelFile(modelFile(activity))
             status = if (deleted || !modelReady) "Modelo eliminado." else "No se pudo eliminar el modelo."
             showDeleteDialog = false
         }) { Text("Eliminar", color = Color(0xFFFF9B9B)) } },
@@ -478,9 +478,20 @@ private const val MODEL_URL = "https://huggingface.co/second-state/stable-diffus
 private const val MODEL_FILENAME = "stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf"
 private fun modelFile(context: Context): File = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir, MODEL_FILENAME)
 
+private fun isValidModelFile(file: File): Boolean {
+    if (!file.isFile || file.length() < 4L) return false
+    return runCatching {
+        file.inputStream().use { input ->
+            val header = ByteArray(4)
+            input.read(header) == 4 && header.contentEquals("GGUF".toByteArray(Charsets.US_ASCII))
+        }
+    }.getOrDefault(false)
+}
+
 private fun downloadImageModel(activity: MainActivity, onStatus: (String) -> Unit, onComplete: () -> Unit) {
     val target = modelFile(activity)
-    if (target.exists() && target.length() > 0L) { onComplete(); return }
+    if (isValidModelFile(target)) { onComplete(); return }
+    if (target.exists()) target.delete()
     val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
     val request = DownloadManager.Request(Uri.parse(MODEL_URL))
         .setTitle("AICreativeJ · Modelo visual").setDescription("Descargando Stable Diffusion 1.5")
@@ -499,7 +510,7 @@ private fun downloadImageModel(activity: MainActivity, onStatus: (String) -> Uni
         val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
         cursor.close()
         when (state) {
-            DownloadManager.STATUS_SUCCESSFUL -> if (target.exists() && target.length() > 0L) onComplete() else onStatus("La descarga terminó, pero no aparece el archivo.")
+            DownloadManager.STATUS_SUCCESSFUL -> if (isValidModelFile(target)) onComplete() else { target.delete(); onStatus("La descarga terminó, pero el archivo no tiene una cabecera GGUF válida. Vuelve a intentarlo.") }
             DownloadManager.STATUS_FAILED -> onStatus("Falló la descarga (código $reason).")
             else -> { val pct = if (total > 0L) downloaded * 100L / total else 0L; onStatus("Descargando modelo: $pct%"); handler.postDelayed(poll, 1000L) }
         }
