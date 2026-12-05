@@ -228,6 +228,13 @@ class GenerationForegroundService : Service() {
         stopSelf(startId)
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        finishWithError(
+            "Android alcanzó el límite de tiempo del servicio en segundo plano. La generación se ha detenido; inicia una nueva cuando puedas.",
+            startId
+        )
+    }
+
     private fun acquireCpuWakeLock() {
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         val lock = powerManager.newWakeLock(
