@@ -44,7 +44,7 @@ Java_com_capcero_android_NativeDiffusionGenerator_nativeCreateContext(
 extern "C" JNIEXPORT jintArray JNICALL
 Java_com_capcero_android_NativeDiffusionGenerator_nativeGenerateImage(
     JNIEnv* env, jobject, jlong contextHandle, jstring jPrompt,
-    jint steps, jfloat cfgScale, jlong seed, jint width, jint height, jobject progressListener) {
+    jint steps, jfloat cfgScale, jint sampleMethod, jlong seed, jint width, jint height, jobject progressListener) {
     auto* ctx = reinterpret_cast<sd_ctx_t*>(contextHandle);
     if (ctx == nullptr) return nullptr;
 
@@ -61,8 +61,15 @@ Java_com_capcero_android_NativeDiffusionGenerator_nativeGenerateImage(
     params.batch_count = 1;
     params.sample_params.sample_steps = steps;
     params.sample_params.guidance.txt_cfg = cfgScale;
-    // SD-Turbo is distilled for low-step Euler ancestral sampling.
-    params.sample_params.sample_method = EULER_A_SAMPLE_METHOD;
+    // SD-Turbo uses Euler ancestral; DreamShaper LCM requires the LCM sampler
+    // and LCM scheduler. The standard SD 1.5 path retains its Euler ancestral setup.
+    if (sampleMethod == 9) {
+        params.sample_params.sample_method = LCM_SAMPLE_METHOD;
+        params.sample_params.scheduler = LCM_SCHEDULER;
+    } else {
+        params.sample_params.sample_method = EULER_A_SAMPLE_METHOD;
+        params.sample_params.scheduler = DISCRETE_SCHEDULER;
+    }
 
     jobject globalListener = nullptr;
     ProgressBridge bridge{env, nullptr, nullptr};
