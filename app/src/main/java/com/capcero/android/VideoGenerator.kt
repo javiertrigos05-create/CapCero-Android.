@@ -144,6 +144,7 @@ class VideoGenerator(private val context: Context) {
                             }
                         )
                         val file = File(outputDir, "${jobId}_scene_${index + 1}.png")
+                        generatedScenes.add(file)
                         try {
                             FileOutputStream(file).use { stream ->
                                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
@@ -153,7 +154,6 @@ class VideoGenerator(private val context: Context) {
                         } finally {
                             bitmap.recycle()
                         }
-                        generatedScenes.add(file)
                         sceneTimes.add(System.currentTimeMillis() - started)
                         val done = index + 1
                         val avg = sceneTimes.average().toLong()
