@@ -139,6 +139,22 @@ class VideoGenerator(private val context: Context) {
                     sceneFiles = generatedScenes
                     val seedBase = (title + "|" + reference).hashCode().toLong()
                     scenes.forEachIndexed { index, scene ->
+                        // Re-check Android's system memory-pressure signal between native
+                        // inference calls. Never silently lower the user's chosen resolution.
+                        val sceneMemoryInfo = ActivityManager.MemoryInfo()
+                        activityManager.getMemoryInfo(sceneMemoryInfo)
+                        check(!sceneMemoryInfo.lowMemory) {
+                            "Android ha señalado presión crítica de memoria antes de la escena ${index + 1}. " +
+                                "La generación se ha detenido para reducir el riesgo de cierre. " +
+                                "Cierra otras aplicaciones y vuelve a intentarlo; la resolución elegida no se ha cambiado."
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                            val scenePowerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                            check(scenePowerManager.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) {
+                                "El dispositivo ha alcanzado una temperatura elevada durante la generación. " +
+                                    "Se ha detenido antes de iniciar otra escena; deja que se enfríe y vuelve a intentarlo."
+                            }
+                        }
                         val started = System.currentTimeMillis()
                         postStatus(onStatus, "Generando imagen ${index + 1} de ${scenes.size} (${style.label})…")
                         val prompt = buildVisualPrompt(title, scene, reference, style, index, scenes.size, aspectRatio)
