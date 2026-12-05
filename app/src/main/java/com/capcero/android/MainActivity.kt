@@ -645,7 +645,7 @@ private fun EngineCatalogCard(
                     Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Catálogo con dos familias reales: Stable Diffusion 1.5 para escenas generalistas y SD-Turbo, un modelo destilado distinto que prioriza generar en pocos pasos. Q4/Q8 son niveles de precisión dentro de cada familia, no motores nuevos.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("Catálogo con tres motores distintos: Stable Diffusion 1.5 generalista, DreamShaper LCM de enfoque realista y pocos pasos, y SD-Turbo destilado para velocidad. No contamos simples cambios de cuantización como motores nuevos.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     EngineVariant.values().forEach { variant ->
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Panel2),
