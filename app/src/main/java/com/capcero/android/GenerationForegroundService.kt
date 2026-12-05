@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import java.io.File
@@ -50,6 +51,7 @@ class GenerationForegroundService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val started = AtomicBoolean(false)
     private lateinit var notificationManager: NotificationManager
+    private var cpuWakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -86,6 +88,7 @@ class GenerationForegroundService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, buildNotification("Preparando el motor visual…", 0, true))
             }
+            acquireCpuWakeLock()
         } catch (error: Throwable) {
             finishWithError("Android no permitió iniciar la generación en segundo plano: ${error.message ?: "permiso o servicio no disponible"}.", startId)
             return START_NOT_STICKY
@@ -156,6 +159,7 @@ class GenerationForegroundService : Service() {
                             if (uri != null) editor.putString("generation_saved_uri", uri.toString())
                             editor.apply()
                             publishState(false, finalStatus, 100, "Vídeo terminado", 0L, output.absolutePath, uri?.toString())
+                            releaseCpuWakeLock()
                             notificationManager.notify(NOTIFICATION_ID, buildNotification("Vídeo terminado", 100, false))
                             stopForeground(STOP_FOREGROUND_DETACH)
                             stopSelf(startId)
@@ -216,11 +220,37 @@ class GenerationForegroundService : Service() {
             .putString("generation_stage", "Generación detenida")
             .apply()
         publishState(false, message, null, "Generación detenida", null)
+        releaseCpuWakeLock()
         notificationManager.notify(NOTIFICATION_ID, buildNotification("Generación detenida", 0, false).also {
             // The detailed error remains visible in the app.
         })
         stopForeground(STOP_FOREGROUND_DETACH)
         stopSelf(startId)
+    }
+
+    private fun acquireCpuWakeLock() {
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+        val lock = powerManager.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "AICreativeJ:VideoGeneration"
+        ).apply {
+            setReferenceCounted(false)
+            // Bound the lock defensively. Android's media-processing foreground service
+            // also has system-enforced runtime limits on recent Android versions.
+            acquire(4L * 60L * 60L * 1000L)
+        }
+        cpuWakeLock = lock
+    }
+
+    private fun releaseCpuWakeLock() {
+        val lock = cpuWakeLock
+        cpuWakeLock = null
+        if (lock != null && lock.isHeld) runCatching { lock.release() }
+    }
+
+    override fun onDestroy() {
+        releaseCpuWakeLock()
+        super.onDestroy()
     }
 
     private fun buildNotification(message: String, percent: Int, ongoing: Boolean): Notification =
