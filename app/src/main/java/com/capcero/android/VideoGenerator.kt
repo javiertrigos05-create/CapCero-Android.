@@ -85,29 +85,60 @@ class VideoGenerator(private val context: Context) {
                     "640 × 960" -> 640 to 960
                     else -> 512 to 768
                 }
+                postStatus(onStatus, "Cargando el modelo visual en memoria…")
+                postProgress(onProgress, GenerationProgress(0, "Cargando modelo · preparando motor", null))
                 val diffusion = NativeDiffusionGenerator(modelFile)
                 val sceneTimes = mutableListOf<Long>()
-                sceneFiles = scenes.mapIndexed { index, scene ->
-                    val started = System.currentTimeMillis()
-                    postStatus(onStatus, "Generando imagen ${index + 1} de ${scenes.size} (${style.label})…")
-                    val prompt = buildVisualPrompt(title, scene, style, index, scenes.size)
-                    val bitmap = diffusion.generate(prompt, (prompt.hashCode().toLong() shl 1) xor index.toLong(), steps.coerceIn(8, 30), dimensions.first, dimensions.second)
-                    val file = File(outputDir, "${jobId}_scene_${index + 1}.png")
-                    try {
-                        FileOutputStream(file).use { stream ->
-                            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
-                                "No se pudo guardar la imagen de la escena ${index + 1}."
+                try {
+                    sceneFiles = scenes.mapIndexed { index, scene ->
+                        val started = System.currentTimeMillis()
+                        postStatus(onStatus, "Generando imagen ${index + 1} de ${scenes.size} (${style.label})…")
+                        val prompt = buildVisualPrompt(title, scene, style, index, scenes.size)
+                        val bitmap = diffusion.generate(
+                            prompt,
+                            (prompt.hashCode().toLong() shl 1) xor index.toLong(),
+                            steps.coerceIn(8, 30),
+                            dimensions.first,
+                            dimensions.second,
+                            DiffusionProgressListener { step, total ->
+                                if (total > 0) {
+                                    val elapsed = (System.currentTimeMillis() - started).coerceAtLeast(1L)
+                                    val stepFraction = (step.toFloat() / total.toFloat()).coerceIn(0.01f, 1f)
+                                    val estimatedSceneTotal = (elapsed / stepFraction).toLong()
+                                    val remainingCurrent = (estimatedSceneTotal - elapsed).coerceAtLeast(0L)
+                                    val averageScene = if (sceneTimes.isNotEmpty()) sceneTimes.average().toLong() else estimatedSceneTotal
+                                    val remainingFuture = averageScene * (scenes.size - index - 1)
+                                    val overall = (((index + stepFraction) / scenes.size) * 80f).toInt().coerceIn(1, 80)
+                                    postProgress(
+                                        onProgress,
+                                        GenerationProgress(
+                                            overall,
+                                            "Imagen ${index + 1}/${scenes.size} · paso $step/$total",
+                                            remainingCurrent + remainingFuture
+                                        )
+                                    )
+                                }
                             }
+                        )
+                        val file = File(outputDir, "${jobId}_scene_${index + 1}.png")
+                        try {
+                            FileOutputStream(file).use { stream ->
+                                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                                    "No se pudo guardar la imagen de la escena ${index + 1}."
+                                }
+                            }
+                        } finally {
+                            bitmap.recycle()
                         }
-                    } finally {
-                        bitmap.recycle()
+                        sceneTimes.add(System.currentTimeMillis() - started)
+                        val done = index + 1
+                        val avg = sceneTimes.average().toLong()
+                        val eta = avg * (scenes.size - done)
+                        postProgress(onProgress, GenerationProgress((done * 80f / scenes.size).toInt(), "Imágenes completadas: $done/${scenes.size}", eta))
+                        file
                     }
-                    sceneTimes.add(System.currentTimeMillis() - started)
-                    val done = index + 1
-                    val avg = sceneTimes.average().toLong()
-                    val eta = (avg * (scenes.size - done) + avg * 0.35).toLong()
-                    postProgress(onProgress, GenerationProgress((done * 80f / scenes.size).toInt(), "Imágenes: $done/${scenes.size}", eta))
-                    file
+                } finally {
+                    diffusion.close()
                 }
                 postStatus(onStatus, "Imágenes terminadas. Preparando narración…")
                 postProgress(onProgress, GenerationProgress(82, "Preparando narración", null))
