@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.media3.common.util.UnstableApi
 import java.io.File
+import java.util.Locale
 
 private val Ink = Color(0xFF090D19)
 private val Panel = Color(0xFF151A2D)
