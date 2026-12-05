@@ -1,7 +1,7 @@
 #include <jni.h>
 #include <android/log.h>
 #include <cstdint>
-#include <vector>
+#include <array>
 #include "stable-diffusion.h"
 
 #define LOG_TAG "AICreativeJ"
@@ -47,6 +47,15 @@ Java_com_capcero_android_NativeDiffusionGenerator_nativeGenerateImage(
     jint steps, jfloat cfgScale, jint sampleMethod, jlong seed, jint width, jint height, jobject progressListener) {
     auto* ctx = reinterpret_cast<sd_ctx_t*>(contextHandle);
     if (ctx == nullptr) return nullptr;
+    // Reject invalid or unexpectedly large dimensions before any pixel-count
+    // multiplication or Java-array allocation.
+    if (width <= 0 || height <= 0 || width > 640 || height > 960 ||
+        !((width == 384 && height == 576) ||
+          (width == 512 && height == 768) ||
+          (width == 640 && height == 960))) {
+        LOGE("Rejected unsupported image dimensions: %d x %d", width, height);
+        return nullptr;
+    }
 
     const char* prompt = env->GetStringUTFChars(jPrompt, nullptr);
     if (prompt == nullptr) return nullptr;
@@ -111,7 +120,9 @@ Java_com_capcero_android_NativeDiffusionGenerator_nativeGenerateImage(
         // Convert in small chunks instead of allocating a second full-frame native
         // pixel buffer alongside the Java int[] and the final Android Bitmap.
         constexpr int kChunkPixels = 16 * 1024;
-        std::vector<jint> pixels(static_cast<size_t>(kChunkPixels));
+        // Fixed-size stack storage avoids a heap allocation (and possible
+        // std::bad_alloc) while keeping the temporary conversion buffer small.
+        std::array<jint, kChunkPixels> pixels{};
         for (int offset = 0; offset < pixelCount; offset += kChunkPixels) {
             const int chunkSize = (pixelCount - offset < kChunkPixels)
                 ? pixelCount - offset : kChunkPixels;
