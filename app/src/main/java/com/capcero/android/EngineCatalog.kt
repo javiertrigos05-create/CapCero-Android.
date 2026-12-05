@@ -6,7 +6,8 @@ import android.os.Environment
 import java.io.File
 
 /**
- * Three genuinely different generation choices: standard SD 1.5, DreamShaper LCM and SD-Turbo. The catalog avoids near-identical quantization duplicates.
+ * Tres motores con diferencias reales: SD 1.5 generalista, DreamShaper LCM realista y SD-Turbo rápido.
+ * Se evitan variantes Q4/Q8 casi idénticas como opciones separadas del catálogo.
  */
 enum class EngineVariant(
     val label: String,
@@ -21,46 +22,50 @@ enum class EngineVariant(
     val isLcm: Boolean = false
 ) {
     SD15_Q4(
-        "Stable Diffusion 1.5 · Compacto",
+        "Stable Diffusion 1.5 · Generalista",
         "Q4_0",
         "stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf",
         "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf",
         "1,57 GB",
-        "Motor generalista para escenas detalladas. Menor descarga; más compresión de pesos."
+        "Motor generalista para escenas detalladas; el más equilibrado como primera opción."
     ),
-
-
     DREAMSHAPER_LCM_Q4(
-        "DreamShaper LCM · Rápido realista",
+        "DreamShaper LCM · Realista rápido",
         "Q4_0 + LCM",
         "dreamshaper-7-lcm-q4_0.gguf",
         "https://huggingface.co/darkmaniac7/TokForge-DreamShaper-LCM-GGUF-q4/resolve/main/dreamshaper-7-lcm-q4_0.gguf",
         "1,63 GB",
-        "DreamShaper 7 con LCM integrado: estilo realista y generación destilada en pocos pasos. Modelo diferente de SD 1.5 base y SD-Turbo.",
+        "DreamShaper 7 con LCM integrado: enfoque realista y generación destilada en pocos pasos.",
         null,
         null,
         false,
         true
     ),
     SD_TURBO_Q4(
-        "SD-Turbo · Rápido",
+        "SD-Turbo · Velocidad",
         "Q4_0",
         "sd_turbo_q4_0.gguf",
         "https://huggingface.co/samoudi/sd-turbo-gguf/resolve/main/sd_turbo_q4_0.gguf",
         "1,85 GB",
-        "Modelo destilado diferente: genera en pocos pasos. Está orientado a velocidad, no a sustituir la calidad máxima de SD 1.5.",
+        "Modelo destilado diferente, pensado para generar en muy pocos pasos. Prioriza rapidez sobre el detalle máximo.",
         1_847_909_248L,
         "d069ef2b2d3d5c2465662d706c242a1016db56163c109bd7e3008a94cdd00359",
         true
-    ),
+    )
+}
 
+enum class EngineRuntimeProfile(val label: String, val description: String) {
+    LOW_RAM(
+        "Menos RAM (2 hilos + 384 × 576)",
+        "Reduce la resolución interna y limita los hilos para reducir el trabajo temporal. El modelo sigue cargado en RAM."
+    ),
     BALANCED(
         "Equilibrado",
         "Usa aproximadamente la mitad de los procesadores lógicos disponibles."
     ),
     SPEED(
         "Más velocidad (todos los hilos)",
-        "Permite usar todos los procesadores lógicos. Puede acelerar el cálculo, pero también aumentar memoria temporal, batería y temperatura."
+        "Permite usar todos los procesadores lógicos. Puede aumentar memoria temporal, batería y temperatura."
     );
 
     fun cpuThreads(availableProcessors: Int = Runtime.getRuntime().availableProcessors()): Int {
