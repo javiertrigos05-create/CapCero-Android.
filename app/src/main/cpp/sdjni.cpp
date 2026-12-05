@@ -97,17 +97,40 @@ Java_com_capcero_android_NativeDiffusionGenerator_nativeGenerateImage(
     }
 
     const sd_image_t& image = images[0];
-    const int pixelCount = static_cast<int>(image.width * image.height);
+    if (image.data == nullptr || image.width != static_cast<uint32_t>(width) ||
+        image.height != static_cast<uint32_t>(height) ||
+        image.channel < 1 || image.channel > 4) {
+        LOGE("Native engine returned invalid image dimensions or channels");
+        free_sd_images(images, count);
+        return nullptr;
+    }
+
+    const int pixelCount = width * height;
     jintArray result = env->NewIntArray(pixelCount);
     if (result != nullptr) {
-        std::vector<jint> pixels(pixelCount);
-        for (int i = 0; i < pixelCount; ++i) {
-            const uint8_t r = image.data[i * image.channel];
-            const uint8_t g = image.channel > 1 ? image.data[i * image.channel + 1] : r;
-            const uint8_t b = image.channel > 2 ? image.data[i * image.channel + 2] : r;
-            pixels[i] = static_cast<jint>(0xFF000000u | (r << 16) | (g << 8) | b);
+        // Convert in small chunks instead of allocating a second full-frame native
+        // pixel buffer alongside the Java int[] and the final Android Bitmap.
+        constexpr int kChunkPixels = 16 * 1024;
+        std::vector<jint> pixels(static_cast<size_t>(kChunkPixels));
+        for (int offset = 0; offset < pixelCount; offset += kChunkPixels) {
+            const int chunkSize = (pixelCount - offset < kChunkPixels)
+                ? pixelCount - offset : kChunkPixels;
+            for (int local = 0; local < chunkSize; ++local) {
+                const int sourceIndex = (offset + local) * image.channel;
+                const uint8_t r = image.data[sourceIndex];
+                const uint8_t g = image.channel > 1 ? image.data[sourceIndex + 1] : r;
+                const uint8_t b = image.channel > 2 ? image.data[sourceIndex + 2] : r;
+                pixels[static_cast<size_t>(local)] =
+                    static_cast<jint>(0xFF000000u | (r << 16) | (g << 8) | b);
+            }
+            env->SetIntArrayRegion(result, offset, chunkSize, pixels.data());
+            if (env->ExceptionCheck()) {
+                env->ExceptionClear();
+                env->DeleteLocalRef(result);
+                result = nullptr;
+                break;
+            }
         }
-        env->SetIntArrayRegion(result, 0, pixelCount, pixels.data());
     }
     free_sd_images(images, count);
     return result;
