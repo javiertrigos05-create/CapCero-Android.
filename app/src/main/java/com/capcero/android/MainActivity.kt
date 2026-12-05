@@ -242,7 +242,7 @@ private fun CreativeStudio(activity: MainActivity) {
                             }
                             Text("720p y 1080p son resoluciones de exportación. La imagen generada por el modelo se amplía para encajar; ampliarla no crea detalle nuevo ni equivale a generar imágenes nativas a esa resolución.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                         }
-                        ModelStatusCard(modelReady, onDelete = { showDeleteDialog = true }, onDownload = {
+                        ModelStatusCard(modelReady, modelFile(activity).length(), onDelete = { showDeleteDialog = true }, onDownload = {
                             downloadImageModel(activity, onStatus = { status = it }, onComplete = { modelReady = true; status = "Modelo descargado." })
                         })
                         StudioCard("05 · Generación") {
