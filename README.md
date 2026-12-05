@@ -24,15 +24,19 @@ Los pesos del modelo tienen licencia y condiciones propias, independientes de la
 
 ## Interfaz y rendimiento
 
+Los seis niveles de esfuerzo son Básico (8 pasos, 384×576), Medio (12, 384×576), Alto (16, 512×768), Súper alto (20, 512×768), Máximo (26, 640×960) y Ultra (30, 640×960). Los niveles son perfiles orientativos de cálculo, no una garantía de calidad. Se muestra una recomendación aproximada de RAM física total y RAM libre: Básico 4/2 GB; Medio 6/2 GB; Alto 8/3 GB; Súper alto 8/4 GB; Máximo 12/6 GB; Ultra 16/8 GB. Estas cifras son umbrales conservadores estimados, no mínimos certificados ni resultados de pruebas de rendimiento en todos los dispositivos. La aplicación consulta la memoria libre y la memoria física total disponibles en Android. La RAM extendida no equivale a RAM física.
+
+El motor nativo mantiene un único contexto Stable Diffusion cargado durante todas las escenas del mismo vídeo y lo libera al terminar. Así evita volver a cargar el modelo para cada escena. El callback nativo `sd_set_progress_callback` informa de los pasos de difusión; la app traduce el avance de cada escena al progreso global de la fase de imágenes. La fase de imágenes ocupa 0–80 %, narración 82–85 % y exportación MP4 85–99 %, con 100 % al terminar. El tiempo restante es una estimación que puede cambiar según la velocidad real del dispositivo.
+
 La pantalla principal adopta una navegación móvil con Inicio, Crear, Mis vídeos y Ajustes. Los ajustes permiten elegir perfiles Rápido (12 pasos), Equilibrado (20) y Máxima calidad (28), además de un control manual de 8 a 30 pasos. Estos valores se aplican al número de pasos de difusión de cada imagen. Más pasos aumentan el tiempo de cálculo y pueden elevar el uso de memoria, pero no garantizan una mejora visual. La resolución del motor sigue fija en 512 × 768. El backend actual usa CPU ARM64 y no ofrece controles de NPU/GPU o hilos.
 
 La referencia gráfica AICreativeJ se ha generado como concepto visual, pero aún no está empaquetada como recurso gráfico dentro del APK.
 
 ## Progreso y rendimiento
 
-La generación comunica el avance por etapas: imágenes (hasta el 80 %, contando escenas completadas), preparación de narración y exportación MP4. El porcentaje de exportación se consulta mediante Media3 Transformer. El tiempo restante es una estimación basada en la duración observada de las escenas ya generadas o en el progreso de exportación; puede variar. El backend de difusión no expone progreso interno por paso, por lo que durante una imagen individual el porcentaje no avanza hasta que esa escena termina. En la primera escena se muestra que se está calculando la estimación.
+La generación comunica el avance por etapas. El porcentaje de imágenes se actualiza con los pasos reales de difusión de cada escena; la exportación se consulta mediante Media3 Transformer. El tiempo restante es una estimación, no una cuenta atrás garantizada.
 
-Los perfiles enlazan pasos y resolución: Rápido (12 pasos, 384×576), Equilibrado (20 pasos, 512×768) y Máxima calidad (28 pasos, 640×960). La calidad alta puede consumir bastante más RAM y tiempo; más pasos o píxeles no garantizan mejores resultados. La inferencia sigue ejecutándose en CPU ARM64.
+Más pasos o píxeles pueden consumir más RAM y tiempo; no garantizan mejores resultados. La inferencia sigue ejecutándose en CPU ARM64.
 
 ## Alcance y limitaciones
 
