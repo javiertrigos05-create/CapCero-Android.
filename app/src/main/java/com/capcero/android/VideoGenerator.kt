@@ -65,6 +65,7 @@ class VideoGenerator(private val context: Context) {
         aspectRatio: String = "9:16",
         outputQuality: String = "720p",
         cpuThreads: Int = Runtime.getRuntime().availableProcessors().coerceAtLeast(1),
+        cancellationRequested: AtomicBoolean = AtomicBoolean(false),
         onStatus: (String) -> Unit,
         onProgress: (GenerationProgress) -> Unit,
         onComplete: (File) -> Unit,
@@ -91,6 +92,7 @@ class VideoGenerator(private val context: Context) {
             val jobId = UUID.randomUUID().toString()
             var sceneFiles: List<File> = emptyList()
             try {
+                check(!cancellationRequested.get()) { "Generación cancelada." }
                 val scenes = splitIntoScenes(script)
                 if (scenes.isEmpty()) error("No se han podido detectar escenas en el guion.")
                 if (scenes.size > 12) error("El guion se divide en ${scenes.size} escenas. Esta versión admite hasta 12 por vídeo; acorta o divide el guion para evitar que se omita contenido.")
@@ -139,6 +141,7 @@ class VideoGenerator(private val context: Context) {
                     sceneFiles = generatedScenes
                     val seedBase = (title + "|" + reference).hashCode().toLong()
                     scenes.forEachIndexed { index, scene ->
+                        check(!cancellationRequested.get()) { "Generación cancelada antes de la escena ${index + 1}." }
                         // Re-check Android's system memory-pressure signal between native
                         // inference calls. Never silently lower the user's chosen resolution.
                         val sceneMemoryInfo = ActivityManager.MemoryInfo()
@@ -201,6 +204,7 @@ class VideoGenerator(private val context: Context) {
                                 }
                             }
                         )
+                        check(!cancellationRequested.get()) { "Generación cancelada tras la escena ${index + 1}." }
                         val file = File(outputDir, "${jobId}_scene_${index + 1}.png")
                         generatedScenes.add(file)
                         try {
@@ -221,8 +225,10 @@ class VideoGenerator(private val context: Context) {
                 } finally {
                     diffusion.close()
                 }
+                check(!cancellationRequested.get()) { "Generación cancelada antes de preparar la narración." }
                 postStatus(onStatus, "Imágenes terminadas. Preparando narración…")
                 postProgress(onProgress, GenerationProgress(82, "Preparando narración", null))
+                if (cancellationRequested.get()) error("Generación cancelada antes de exportar.")
                 createNarrationAndExport(script, sceneFiles, outputDir, jobId, aspectRatio, outputQuality, onStatus, onProgress, onComplete, onError)
             } catch (error: Throwable) {
                 sceneFiles.forEach { it.delete() }
