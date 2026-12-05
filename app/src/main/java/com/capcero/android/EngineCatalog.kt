@@ -17,7 +17,8 @@ enum class EngineVariant(
     val description: String,
     val expectedSizeBytes: Long? = null,
     val expectedSha256: String? = null,
-    val isTurbo: Boolean = false
+    val isTurbo: Boolean = false,
+    val isLcm: Boolean = false
 ) {
     SD15_Q4(
         "Stable Diffusion 1.5 · Compacto",
@@ -42,6 +43,18 @@ enum class EngineVariant(
         "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-f16.gguf",
         "2,13 GB",
         "Pesos F16 con mucha menos cuantización. Ocupa más y puede exigir más memoria; no cambia la arquitectura."
+    ),
+    DREAMSHAPER_LCM_Q4(
+        "DreamShaper LCM · Rápido realista",
+        "Q4_0 + LCM",
+        "dreamshaper-7-lcm-q4_0.gguf",
+        "https://huggingface.co/darkmaniac7/TokForge-DreamShaper-LCM-GGUF-q4/resolve/main/dreamshaper-7-lcm-q4_0.gguf",
+        "1,63 GB",
+        "DreamShaper 7 con LCM integrado: estilo realista y generación destilada en pocos pasos. Modelo diferente de SD 1.5 base y SD-Turbo.",
+        null,
+        null,
+        false,
+        true
     ),
     SD_TURBO_Q4(
         "SD-Turbo · Rápido",
