@@ -317,10 +317,13 @@ class VideoGenerator(private val context: Context) {
                         }
                     }.getOrNull()
                 }
-                val perSceneDurationMs = narrationDurationMs
-                    ?.div(sceneFiles.size.coerceAtLeast(1))
-                    ?.coerceAtLeast(500L)
-                    ?: 5_000L
+                val sceneCount = sceneFiles.size.coerceAtLeast(1)
+                val totalSceneDurationMs = maxOf(
+                    sceneCount.toLong() * 500L,
+                    narrationDurationMs ?: sceneCount.toLong() * 5_000L
+                )
+                val baseSceneDurationMs = totalSceneDurationMs / sceneCount
+                val extraSceneDurationMs = totalSceneDurationMs % sceneCount
 
                 val outputSize = outputDimensions(aspectRatio, outputQuality)
                 val framing = Presentation.createForWidthAndHeight(
@@ -328,10 +331,11 @@ class VideoGenerator(private val context: Context) {
                     outputSize.second,
                     Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
                 )
-                val sceneDurationUs = perSceneDurationMs * 1_000L
                 val videoItems = sceneFiles.mapIndexed { index, image ->
+                    val sceneDurationMs = baseSceneDurationMs + if (index.toLong() < extraSceneDurationMs) 1L else 0L
+                    val sceneDurationUs = sceneDurationMs * 1_000L
                     val item = MediaItem.Builder().setUri(Uri.fromFile(image))
-                        .setImageDurationMs(perSceneDurationMs).build()
+                        .setImageDurationMs(sceneDurationMs).build()
                     val direction = if (index % 2 == 0) 1f else -1f
                     val motion = MatrixTransformation { presentationTimeUs ->
                         val progress = (presentationTimeUs.toFloat() / sceneDurationUs.toFloat())
