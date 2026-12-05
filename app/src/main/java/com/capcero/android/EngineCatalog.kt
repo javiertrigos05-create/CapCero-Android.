@@ -81,7 +81,7 @@ fun installedEngineModel(context: Context): EngineVariant? =
     installedEngineModels(context).firstOrNull()
 
 fun isValidGgufModel(file: File): Boolean {
-    if (!file.isFile || file.length() < 4L) return false
+    if (!file.isFile || file.length() < 1_000_000_000L) return false
     return runCatching {
         file.inputStream().use { input ->
             val header = ByteArray(4)
