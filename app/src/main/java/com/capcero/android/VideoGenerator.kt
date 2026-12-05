@@ -213,12 +213,18 @@ class VideoGenerator(private val context: Context) {
             "1:1" -> "balanced square composition 1:1"
             else -> "vertical portrait composition 9:16"
         }
-        return "${style.visualPrompt}, $composition, story film frame, " +
-            "visual scene ${index + 1} of $total from the story '${title.take(100)}': " +
-            "creative direction: $cleanReference. Scene description: $cleanScene. " +
-            "Clear subject, coherent environment, strong visual storytelling, " +
-            "consistent art direction, recurring character appearance, coherent color palette and world details across the full sequence, " +
-            "professional composition, no text, no subtitles, no captions, no watermark."
+        return "${style.visualPrompt}, $composition, a single carefully directed story-film shot, " +
+            "story title '${title.take(100)}', shot ${index + 1} of $total. " +
+            "Creative direction and visual identity: $cleanReference. " +
+            "Depict this exact story moment, not a poster or a collage: $cleanScene. " +
+            "Prioritize one readable focal subject, a clear foreground and background, " +
+            "intentional camera distance and angle, expressive but natural pose, " +
+            "believable lighting motivated by the location, controlled depth and clean silhouette. " +
+            "Preserve the same character identity, clothing, age, hairstyle, facial features, " +
+            "environment design and color language whenever they recur in the sequence. " +
+            "Keep important faces and story actions unobstructed; avoid random extra people or props. " +
+            "Polished professional visual storytelling, coherent perspective and anatomy, " +
+            "no lettering, no typography, no subtitles, no captions, no logos, no watermark."
     }
 
     private fun splitIntoScenes(script: String): List<String> {
