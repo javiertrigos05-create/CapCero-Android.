@@ -6,8 +6,7 @@ import android.os.Environment
 import java.io.File
 
 /**
- * Downloadable quantization variants of the same SD 1.5 base model.
- * These are alternatives, not three different model architectures.
+ * Two genuinely different model families. Q4/Q8 are precision variants inside each family.
  */
 enum class EngineVariant(
     val label: String,
@@ -15,31 +14,48 @@ enum class EngineVariant(
     val fileName: String,
     val downloadUrl: String,
     val downloadSizeLabel: String,
-    val description: String
+    val description: String,
+    val expectedSizeBytes: Long? = null,
+    val expectedSha256: String? = null,
+    val isTurbo: Boolean = false
 ) {
-    Q4_0(
-        "Stable Diffusion 1.5 · Q4_0",
+    SD15_Q4(
+        "Stable Diffusion 1.5 · Compacto",
         "Q4_0",
         "stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf",
         "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf",
-        "≈ 1,57 GB",
-        "Archivo más pequeño; cuantización más agresiva y posible pérdida adicional de precisión."
+        "1,57 GB",
+        "Motor generalista para escenas detalladas. Menor descarga; más compresión de pesos."
     ),
-    Q5_0(
-        "Stable Diffusion 1.5 · Q5_0",
-        "Q5_0",
-        "stable-diffusion-v1-5-pruned-emaonly-Q5_0.gguf",
-        "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-Q5_0.gguf",
-        "≈ 1,62 GB",
-        "Punto intermedio entre tamaño de archivo y precisión de cuantización."
-    ),
-    Q8_0(
-        "Stable Diffusion 1.5 · Q8_0",
+    SD15_Q8(
+        "Stable Diffusion 1.5 · Alta precisión",
         "Q8_0",
         "stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf",
         "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf",
-        "≈ 1,76 GB",
-        "Mayor precisión de cuantización de estas tres opciones; necesita más espacio en disco."
+        "1,76 GB",
+        "Misma base que el compacto, con cuantización menos agresiva. No es otra arquitectura."
+    ),
+    SD_TURBO_Q4(
+        "SD-Turbo · Rápido",
+        "Q4_0",
+        "sd_turbo_q4_0.gguf",
+        "https://huggingface.co/samoudi/sd-turbo-gguf/resolve/main/sd_turbo_q4_0.gguf",
+        "1,85 GB",
+        "Modelo destilado diferente: genera en pocos pasos. Está orientado a velocidad, no a sustituir la calidad máxima de SD 1.5.",
+        1_847_909_248L,
+        "d069ef2b2d3d5c2465662d706c242a1016db56163c109bd7e3008a94cdd00359",
+        true
+    ),
+    SD_TURBO_Q8(
+        "SD-Turbo · Rápido alta precisión",
+        "Q8_0",
+        "sd_turbo_q8_0.gguf",
+        "https://huggingface.co/samoudi/sd-turbo-gguf/resolve/main/sd_turbo_q8_0.gguf",
+        "2,15 GB",
+        "La misma arquitectura Turbo con mayor precisión de cuantización. Prioriza rapidez de muestreo; no es el motor de máximo detalle.",
+        2_149_136_352L,
+        "604cfbd79e72706884027ea9e883c2daf9b243598b71daa19b15871f6d8dc15f",
+        true
     )
 }
 
@@ -142,6 +158,24 @@ fun isValidGgufModel(file: File): Boolean {
             val header = ByteArray(4)
             input.read(header) == 4 && header.contentEquals("GGUF".toByteArray(Charsets.US_ASCII))
         }
+    }.getOrDefault(false)
+}
+
+fun verifyEngineModelFile(file: File, variant: EngineVariant): Boolean {
+    if (!isValidGgufModel(file)) return false
+    if (variant.expectedSizeBytes != null && file.length() != variant.expectedSizeBytes) return false
+    val expectedHash = variant.expectedSha256 ?: return true
+    return runCatching {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(1024 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }.equals(expectedHash, ignoreCase = true)
     }.getOrDefault(false)
 }
 
