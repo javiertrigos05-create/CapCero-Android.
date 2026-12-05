@@ -115,7 +115,7 @@ private fun CreativeStudio(activity: MainActivity) {
     var exportedFile by remember { mutableStateOf<File?>(null) }
     var savedUri by remember { mutableStateOf<Uri?>(null) }
     var videoRefresh by remember { mutableIntStateOf(0) }
-    val libraryVideos = remember(tab, videoRefresh) { if (tab == AppTab.VIDEOS) listVideoFiles(activity) else emptyList() }
+    val libraryVideos = remember(videoRefresh) { listVideoFiles(activity) }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Violet, secondary = Cyan, background = Ink, surface = Panel,
@@ -155,7 +155,7 @@ private fun CreativeStudio(activity: MainActivity) {
                                 Text("🎬", style = MaterialTheme.typography.displaySmall)
                                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                                     Text("Crear vídeo", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                    Text("Describe tu idea. AICreativeJ te ayudará a convertirla en un guion y un vídeo.", color = Muted)
+                                    Text("Prepara tu idea y tu guion, genera las escenas y monta un vídeo desde tu móvil.", color = Muted)
                                 }
                                 Button(onClick = { tab = AppTab.CREATE }, shape = RoundedCornerShape(50)) { Text("➜") }
                             }
@@ -167,10 +167,10 @@ private fun CreativeStudio(activity: MainActivity) {
                             })
                         })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            QuickTile("❔", "Preguntas de la IA") { tab = AppTab.CREATE }
-                            QuickTile("▥", "Historial de proyectos") { tab = AppTab.VIDEOS }
-                            QuickTile("★", "Aprendizaje inteligente") { tab = AppTab.VIDEOS }
-                            QuickTile("ϟ", "Segundo plano") { tab = AppTab.SETTINGS }
+                            QuickTile("＋", "Crear proyecto") { tab = AppTab.CREATE }
+                            QuickTile("▥", "Mis vídeos") { tab = AppTab.VIDEOS }
+                            QuickTile("▦", "Motor visual") { tab = AppTab.SETTINGS }
+                            QuickTile("⚙", "Ajustes") { tab = AppTab.SETTINGS }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("◷", color = Violet, style = MaterialTheme.typography.titleLarge)
@@ -178,12 +178,27 @@ private fun CreativeStudio(activity: MainActivity) {
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = { tab = AppTab.VIDEOS }) { Text("Ver todos →") }
                         }
-                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("🌙", style = MaterialTheme.typography.displaySmall)
-                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                    Text("Tus próximos proyectos", fontWeight = FontWeight.SemiBold)
-                                    Text("Aquí aparecerán los vídeos exportados.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        if (libraryVideos.isEmpty()) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("🎬", style = MaterialTheme.typography.displaySmall)
+                                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                        Text("Aún no hay proyectos exportados", fontWeight = FontWeight.SemiBold)
+                                        Text("Cuando termines un MP4, aparecerá aquí.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        } else {
+                            libraryVideos.take(3).forEach { video ->
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("▶", color = Cyan, style = MaterialTheme.typography.titleLarge)
+                                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                            Text(video.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                            Text("${formatBytes(video.length())} · ${formatVideoDate(video.lastModified())}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        TextButton(onClick = { openVideo(activity, video, null) }) { Text("Abrir") }
+                                    }
                                 }
                             }
                         }
