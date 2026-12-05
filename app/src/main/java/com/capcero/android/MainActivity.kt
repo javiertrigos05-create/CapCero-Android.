@@ -674,7 +674,10 @@ private fun EngineCatalogCard(
                                         }
                                     }
                                     else -> {
-                                        Button(onClick = { onDownload(variant) }, modifier = Modifier.fillMaxWidth()) {
+                                        Button(onClick = {
+                                            onDownload(variant)
+                                            catalogExpanded = false
+                                        }, modifier = Modifier.fillMaxWidth()) {
                                             Text("Descargar ${variant.quantization}")
                                         }
                                     }
@@ -770,14 +773,15 @@ private fun downloadImageModel(
         if (leftover.exists() && !isValidGgufModel(leftover)) leftover.delete()
     }
 
-    val request = DownloadManager.Request(Uri.parse(variant.downloadUrl))
-        .setTitle("AICreativeJ · ${variant.quantization}")
-        .setDescription("Descargando ${variant.label} por Wi-Fi")
-        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        .setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI)
-        .setAllowedOverMetered(false)
-        .setAllowedOverRoaming(false)
-        .setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, variant.fileName)
+    val request = DownloadManager.Request(Uri.parse(variant.downloadUrl)).apply {
+        setTitle("AICreativeJ · ${variant.quantization}")
+        setDescription("Descargando ${variant.label} por Wi-Fi")
+        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowedOverMetered(false)
+        setAllowedOverRoaming(false)
+        setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, variant.fileName)
+    }
 
     val id = manager.enqueue(request)
     prefs.edit()
