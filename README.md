@@ -12,24 +12,26 @@ Aplicación Android nativa en desarrollo para convertir una referencia y un guio
 - Narración española mediante Text-to-Speech del dispositivo cuando hay una voz española instalada.
 - Montaje MP4 con AndroidX Media3 Transformer.
 - Copia del vídeo a la galería del sistema, en Películas/AICreativeJ, y acciones para abrir o compartir.
-- Administración del modelo: estado instalado/no instalado, tamaño real del archivo, descarga bajo demanda y eliminación para liberar espacio.
+- Catálogo de tres variantes cuantizadas de Stable Diffusion 1.5 (Q4_0, Q5_0, Q8_0), con tamaño real del archivo y botón para desinstalar. Solo puede permanecer una variante instalada a la vez; los demás botones quedan bloqueados hasta desinstalarla.
+- Descargas con DownloadManager restringidas a Wi-Fi no medido, sin itinerancia ni redes móviles. La generación local no necesita conexión después de instalar el modelo.
+- Perfil de ejecución en la pantalla Crear: menos hilos, equilibrado o todos los hilos. El ajuste modifica el número de hilos de CPU del backend; el modo de menos hilos no reduce la memoria base que requiere el modelo ni garantiza un ahorro concreto de RAM.
 - División del guion en escenas de hasta 520 caracteres; se conserva el texto y se informa si supera el límite actual de 12 escenas, en lugar de omitir escenas silenciosamente.
 
 ## Modelo local
 
-La primera integración utiliza un modelo Stable Diffusion 1.5 GGUF alojado por un tercero. La descarga es opcional, de aproximadamente 1,7 GB, y se realiza desde la aplicación. Se almacena en el directorio privado de archivos externos de la app (`Android/data/<paquete>/files/Download`). La opción «Desinstalar modelo» elimina ese archivo sin desinstalar AICreativeJ ni borrar los vídeos exportados. Al desinstalar la aplicación, Android elimina también su almacenamiento privado. Tras descargarlo, la generación de imágenes se ejecuta en el dispositivo y no necesita una API de inferencia ni una cuenta.
+La integración utiliza variantes de cuantización GGUF del mismo Stable Diffusion 1.5. El catálogo ofrece Q4_0 (1,57 GB), Q5_0 (1,62 GB) y Q8_0 (1,76 GB), según los tamaños publicados por el repositorio del modelo. No son tres arquitecturas diferentes: son archivos alternativos de la misma base, con distintos compromisos de tamaño y precisión. Solo se permite instalar uno a la vez. El archivo se guarda en el directorio privado de archivos externos de la app (`Android/data/<paquete>/files/Download`); desinstalarlo libera espacio sin borrar vídeos. Al desinstalar AICreativeJ, Android elimina también su almacenamiento privado. La inferencia local no necesita una API ni cuenta.
 
-El motor nativo se compila para ARM64 con Android NDK y CMake. El backend actual usa CPU; no se anuncia aceleración NPU para dispositivos MediaTek. El tiempo de generación dependerá del móvil, de la memoria disponible y de los pasos de difusión. Se recomienda descargar el modelo mediante Wi-Fi.
+El motor nativo se compila para ARM64 con Android NDK y CMake. El backend actual usa CPU; no se anuncia aceleración NPU para dispositivos MediaTek. El tiempo de generación dependerá del móvil, de la memoria disponible y de los pasos de difusión. El catálogo solo inicia descargas cuando Android informa de una conexión Wi-Fi no medida y configura DownloadManager para aceptar exclusivamente Wi-Fi, sin itinerancia ni redes móviles. Un punto de acceso Wi-Fi podría depender de datos móviles del dispositivo que lo proporciona; Android debe marcar esa red como medida para que la app la rechace.
 
 Los pesos del modelo tienen licencia y condiciones propias, independientes de la licencia MIT del motor de inferencia. Consulta las condiciones del repositorio del modelo antes de redistribuir sus archivos.
 
 ## Interfaz y rendimiento
 
-Los seis niveles de esfuerzo actuales modifican principalmente los pasos de difusión y la resolución de las imágenes fuente. Todavía no controlan una cadena completa de dirección creativa, animación, música, efectos y montaje. No se mostrarán mínimos de RAM como si estuvieran medidos: la aplicación consulta memoria física y libre, y los umbrales se fijarán después de pruebas reales en dispositivos. La RAM extendida no equivale a RAM física.
+Los seis niveles de esfuerzo modifican principalmente pasos de difusión y resolución interna. El perfil del motor modifica realmente `n_threads` en el backend: menos hilos, aproximadamente la mitad o todos los procesadores lógicos disponibles. Menos hilos reducen paralelismo, pero no descargan el peso del modelo de RAM ni garantizan un descenso medible de memoria. El modo de todos los hilos puede aumentar el trabajo temporal, batería y temperatura. La RAM extendida no equivale a RAM física.
 
 El motor nativo mantiene un único contexto Stable Diffusion cargado durante todas las escenas del mismo vídeo y lo libera al terminar. Así evita volver a cargar el modelo para cada escena. El callback nativo `sd_set_progress_callback` informa de los pasos de difusión; la app traduce el avance de cada escena al progreso global de la fase de imágenes. La fase de imágenes ocupa 0–80 %, narración 82–85 % y exportación MP4 85–99 %, con 100 % al terminar. El tiempo restante es una estimación que puede cambiar según la velocidad real del dispositivo.
 
-La pantalla principal adopta una navegación móvil con Inicio, Crear, Mis vídeos y Ajustes. Los ajustes permiten elegir seis niveles de esfuerzo y modificar manualmente pasos y resolución de las imágenes fuente. Más pasos pueden aumentar el tiempo de cálculo, pero no garantizan una mejora visual. El backend actual usa CPU ARM64 y no ofrece controles de NPU/GPU.
+La pantalla principal adopta una navegación móvil con Inicio, Crear, Mis vídeos y Ajustes. La selección de motor y los perfiles de recursos están en Crear; los ajustes conservan los niveles de esfuerzo y resolución manual. Más pasos pueden aumentar el tiempo de cálculo, pero no garantizan una mejora visual. El backend actual usa CPU ARM64 y no ofrece controles de NPU/GPU.
 
 La referencia gráfica AICreativeJ se ha generado como concepto visual, pero aún no está empaquetada como recurso gráfico dentro del APK.
 
@@ -75,8 +77,13 @@ Consulta `THIRD_PARTY_NOTICES.md` para los avisos del motor nativo.
 ### No está implementado todavía
 - ChatGPT/Claude conectados: no hay cliente API ni OAuth en esta versión. Para activarlos se necesita elegir proveedor, autenticación autorizada y un sistema seguro de gestión de credenciales. No se deben incluir claves privadas dentro del APK.
 - Vídeo generativo real: el motor actual produce imágenes fijas; Ken Burns solo mueve la cámara sobre ellas. Se necesita integrar y probar un modelo de vídeo compatible con Android o un proveedor externo.
-- Generación persistente con servicio en primer plano, cancelación/reanudación fiable y notificaciones.
-- Aceleración GPU/NPU, descarga de capas a disco y estrategia efectiva de RAM. Los selectores de preferencia se guardan, pero aún no controlan el backend.
+- Cancelación, reanudación fiable y recuperación de una generación tras cierre forzado, reinicio o detención del servicio por Android. El servicio en primer plano mantiene la generación al cambiar a otra app mientras Android lo permita; no garantiza ejecución si el sistema termina el proceso.
+- Aceleración GPU/NPU y descarga de capas a disco. El perfil de hilos controla la concurrencia de CPU, pero todavía no implementa offload ni un límite fijo de RAM.
 - Aprendizaje automático de estilo y memoria de proyectos; la biblioteca guarda vídeos, no entrena ni aprende de ellos.
 
 No se debe interpretar el texto de interfaz, el roadmap o la presencia de una preferencia como prueba de que una integración pendiente ya funciona.
+### Gestión de almacenamiento y ejecución en segundo plano
+- La limpieza elimina solamente la caché propia de AICreativeJ y archivos intermedios huérfanos con nombres de escenas/narración. Conserva los motores instalados y los MP4 terminados. No puede cerrar otras apps ni vaciar la RAM global de Android.
+- En Ajustes se muestran la RAM física total y la disponible, consejos para reducir carga y un acceso a los ajustes de almacenamiento del sistema.
+- La generación se ejecuta mediante un servicio en primer plano con notificación de progreso. Cambiar a otra aplicación no debería detener la tarea mientras Android mantenga el servicio activo. Un cierre forzado, reinicio, presión de memoria o límites del sistema pueden interrumpirla; no hay reanudación automática.
+- Las descargas de motores se restringen a Wi-Fi no medido. La app no descarga por conexión móvil ni itinerancia; los puntos de acceso que Android identifique como Wi-Fi no medido pueden ser una excepción según cómo el sistema clasifique esa red.
