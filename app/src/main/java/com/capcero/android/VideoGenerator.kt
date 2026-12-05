@@ -142,10 +142,17 @@ class VideoGenerator(private val context: Context) {
                         val started = System.currentTimeMillis()
                         postStatus(onStatus, "Generando imagen ${index + 1} de ${scenes.size} (${style.label})…")
                         val prompt = buildVisualPrompt(title, scene, reference, style, index, scenes.size, aspectRatio)
+                        val isTurboEngine = modelFile.name.startsWith("sd_turbo_", ignoreCase = true)
+                        val engineSteps = if (isTurboEngine) 4 else steps.coerceIn(8, 30)
+                        val engineCfgScale = if (isTurboEngine) 1.0f else 7.0f
+                        if (isTurboEngine) {
+                            postStatus(onStatus, "SD-Turbo: generación destilada en 4 pasos · CFG 1.0")
+                        }
                         val bitmap = diffusion.generate(
                             prompt,
                             seedBase + index.toLong() * 1_000_003L,
-                            steps.coerceIn(8, 30),
+                            engineSteps,
+                            engineCfgScale,
                             dimensions.first,
                             dimensions.second,
                             DiffusionProgressListener { step, total ->

@@ -15,6 +15,7 @@ fun interface DiffusionProgressListener {
 class NativeDiffusionGenerator(private val modelFile: File, private val cpuThreads: Int) : AutoCloseable {
     private val closed = AtomicBoolean(false)
     private val nativeContext: Long
+    private val isTurbo: Boolean = modelFile.name.startsWith("sd_turbo_", ignoreCase = true)
 
     init {
         check(nativeAvailable) { "El motor de difusión nativo no está disponible en esta compilación." }
@@ -40,6 +41,7 @@ class NativeDiffusionGenerator(private val modelFile: File, private val cpuThrea
         prompt: String,
         seed: Long,
         steps: Int = 20,
+        cfgScale: Float = if (isTurbo) 1.0f else 7.0f,
         width: Int = 512,
         height: Int = 768,
         progressListener: DiffusionProgressListener? = null
@@ -51,7 +53,8 @@ class NativeDiffusionGenerator(private val modelFile: File, private val cpuThrea
         val pixels = nativeGenerateImage(
             nativeContext,
             prompt,
-            steps.coerceIn(8, 30),
+            steps.coerceIn(if (isTurbo) 1 else 8, 30),
+            cfgScale,
             seed,
             width,
             height,
@@ -73,6 +76,7 @@ class NativeDiffusionGenerator(private val modelFile: File, private val cpuThrea
         contextHandle: Long,
         prompt: String,
         steps: Int,
+        cfgScale: Float,
         seed: Long,
         width: Int,
         height: Int,

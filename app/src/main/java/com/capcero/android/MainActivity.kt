@@ -645,7 +645,7 @@ private fun EngineCatalogCard(
                     Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Estas tres descargas son variantes de cuantización del mismo Stable Diffusion 1.5. Otros motores de arquitectura distinta aún no son compatibles con el backend de esta versión.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("Catálogo con dos familias reales: Stable Diffusion 1.5 para escenas generalistas y SD-Turbo, un modelo destilado distinto que prioriza generar en pocos pasos. Q4/Q8 son niveles de precisión dentro de cada familia, no motores nuevos.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     EngineVariant.values().forEach { variant ->
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Panel2),
@@ -809,13 +809,13 @@ private fun downloadImageModel(
         when (state) {
             DownloadManager.STATUS_SUCCESSFUL -> {
                 prefs.edit().remove("active_model_download_id").remove("active_model_download_variant").apply()
-                if (isValidGgufModel(target)) {
+                if (verifyEngineModelFile(target, variant)) {
                     onProgress(100)
                     onStatus("Descarga completada. Comprobando el motor…")
                     onComplete()
                 } else {
                     target.delete()
-                    onError("La descarga terminó, pero el archivo no tiene una cabecera GGUF válida. Vuelve a intentarlo.")
+                    onError("La descarga terminó, pero no superó la validación de tamaño, cabecera o SHA-256. Se ha eliminado el archivo para evitar usar un motor incompleto o alterado.")
                 }
             }
             DownloadManager.STATUS_FAILED -> {

@@ -44,7 +44,7 @@ Java_com_capcero_android_NativeDiffusionGenerator_nativeCreateContext(
 extern "C" JNIEXPORT jintArray JNICALL
 Java_com_capcero_android_NativeDiffusionGenerator_nativeGenerateImage(
     JNIEnv* env, jobject, jlong contextHandle, jstring jPrompt,
-    jint steps, jlong seed, jint width, jint height, jobject progressListener) {
+    jint steps, jfloat cfgScale, jlong seed, jint width, jint height, jobject progressListener) {
     auto* ctx = reinterpret_cast<sd_ctx_t*>(contextHandle);
     if (ctx == nullptr) return nullptr;
 
@@ -60,6 +60,9 @@ Java_com_capcero_android_NativeDiffusionGenerator_nativeGenerateImage(
     params.seed = static_cast<int64_t>(seed);
     params.batch_count = 1;
     params.sample_params.sample_steps = steps;
+    params.sample_params.guidance.txt_cfg = cfgScale;
+    // SD-Turbo is distilled for low-step Euler ancestral sampling.
+    params.sample_params.sample_method = EULER_A_SAMPLE_METHOD;
 
     jobject globalListener = nullptr;
     ProgressBridge bridge{env, nullptr, nullptr};
