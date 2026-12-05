@@ -1,5 +1,6 @@
 package com.capcero.android
 
+import android.app.ActivityManager
 import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.Context
@@ -46,10 +47,16 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class AppTab { HOME, CREATE, VIDEOS, SETTINGS }
-private enum class SpeedMode(val label: String, val steps: Int, val description: String) {
-    FAST("Rápido", 12, "Menos pasos: normalmente más rápido y con menos tiempo de cálculo."),
-    BALANCED("Equilibrado", 20, "Buen punto medio entre velocidad y detalle."),
-    QUALITY("Máxima calidad", 28, "Más pasos para refinar la imagen. Puede tardar bastante más y aumentar el uso de RAM.")
+private enum class SpeedMode(
+    val label: String, val steps: Int, val resolution: String,
+    val recommendedTotalRamGb: Int, val recommendedFreeRamGb: Int, val description: String
+) {
+    BASIC("Básico", 8, "384 × 576", 4, 2, "Prioriza velocidad y consumo contenido."),
+    MEDIUM("Medio", 12, "384 × 576", 6, 2, "Rápido para pruebas y vídeos sencillos."),
+    HIGH("Alto", 16, "512 × 768", 8, 3, "Más detalle con consumo moderado-alto."),
+    VERY_HIGH("Súper alto", 20, "512 × 768", 8, 4, "Más esfuerzo de cálculo y tiempo."),
+    MAXIMUM("Máximo", 26, "640 × 960", 12, 6, "Resolución y pasos elevados; requiere bastante memoria."),
+    ULTRA("Ultra", 30, "640 × 960", 16, 8, "Exige el máximo al motor y puede cerrar la app si falta memoria.")
 }
 
 @OptIn(UnstableApi::class)
@@ -69,6 +76,9 @@ private fun CreativeStudio(activity: MainActivity) {
     var busy by remember { mutableStateOf(false) }
     var generationPercent by remember { mutableIntStateOf(0) }
     var generationStage by remember { mutableStateOf("Preparado") }
+    var progressKnown by remember { mutableStateOf(false) }
+    var freeRamGb by remember { mutableFloatStateOf(0f) }
+    var totalRamGb by remember { mutableFloatStateOf(0f) }
     var remainingMs by remember { mutableStateOf<Long?>(null) }
     var generationStartedAt by remember { mutableLongStateOf(0L) }
     var generationElapsedSeconds by remember { mutableLongStateOf(0L) }
@@ -79,6 +89,13 @@ private fun CreativeStudio(activity: MainActivity) {
         }
     }
     var resolution by remember { mutableStateOf(prefs.getString("resolution", "512 × 768") ?: "512 × 768") }
+    LaunchedEffect(tab) {
+        if (tab == AppTab.SETTINGS) {
+            val memory = readMemoryInfo(activity)
+            freeRamGb = memory.first
+            totalRamGb = memory.second
+        }
+    }
     var modelReady by remember { mutableStateOf(modelFile(activity).exists() && modelFile(activity).length() > 0L) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var exportedFile by remember { mutableStateOf<File?>(null) }
@@ -188,13 +205,18 @@ private fun CreativeStudio(activity: MainActivity) {
                         })
                         StudioCard("04 · Generación") {
                             Button(onClick = {
-                                busy = true; generationStartedAt = System.currentTimeMillis(); generationElapsedSeconds = 0L; generationPercent = 0; generationStage = "Preparando escenas"; remainingMs = null; exportedFile = null; savedUri = null
+                                busy = true; generationStartedAt = System.currentTimeMillis(); generationElapsedSeconds = 0L; generationPercent = 0; generationStage = "Preparando escenas"; progressKnown = false; remainingMs = null; exportedFile = null; savedUri = null
                                 VideoGenerator(activity).generate(
                                     title = title, script = script, style = selectedStyle, modelFile = modelFile(activity),
                                     steps = steps.toInt(),
                                     resolution = resolution,
                                     onStatus = { status = it },
-                                    onProgress = { p -> generationPercent = p.percent; generationStage = p.stage; remainingMs = p.remainingMs },
+                                    onProgress = { p ->
+                                        generationPercent = p.percent.coerceIn(0, 100)
+                                        generationStage = p.stage
+                                        progressKnown = p.percent > 0 || p.stage.contains("paso") || p.stage.contains("Exportando") || p.percent == 100
+                                        remainingMs = p.remainingMs
+                                    },
                                     onComplete = { file ->
                                         exportedFile = file; status = "MP4 terminado. Guardándolo…"
                                         Thread {
