@@ -18,7 +18,7 @@ class NativeDiffusionGenerator(private val modelFile: File, private val cpuThrea
 
     init {
         check(nativeAvailable) { "El motor de difusión nativo no está disponible en esta compilación." }
-        check(modelFile.isFile && modelFile.length() >= 4L) {
+        check(modelFile.isFile && modelFile.length() >= 1_000_000_000L) {
             "No se encuentra el modelo de imágenes. Descárgalo antes de generar."
         }
         val hasGgufHeader = runCatching {
