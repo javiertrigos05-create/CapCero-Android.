@@ -530,8 +530,8 @@ private fun CreativeStudio(activity: MainActivity) {
                             Text("Consejos: cierra juegos o editores de vídeo antes de generar, deja enfriar el móvil y usa el perfil «Menos consumo de RAM» cuando haya poca memoria disponible. Si Android sigue bajo de memoria, reiniciar el dispositivo puede ayudar.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         StudioCard("Generación en segundo plano") {
-                            Text("La generación utiliza un servicio en primer plano con una notificación de progreso. Puedes salir de AICreativeJ mientras el proceso siga activo.", color = Muted)
-                            Text("Android puede detener cualquier proceso si necesita recuperar memoria o si el sistema aplica límites; no se puede garantizar continuidad ante un cierre forzado o reinicio.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
+                            Text("La generación utiliza un servicio en primer plano con notificación. Puedes cambiar de aplicación o apagar la pantalla mientras el proceso siga activo; el servicio mantiene la CPU despierta durante la tarea.", color = Muted)
+                            Text("Esto aumenta el consumo de batería y puede generar calor. Android puede detener cualquier proceso por sus límites, memoria, temperatura o cierre forzado; no se garantiza continuidad tras un reinicio.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
