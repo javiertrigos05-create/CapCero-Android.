@@ -12,15 +12,20 @@ La resolución de exportación (540p, 720p o 1080p) permanece en Formato de sali
 
 ## Catálogo y exclusión mutua de modelos
 
-El catálogo contiene dos familias reales. Stable Diffusion 1.5 ofrece Q4_0 (~1,57 GB), Q8_0 (~1,76 GB) y F16 (~2,13 GB); SD-Turbo ofrece Q4_0 (~1,85 GB) y Q8_0 (~2,15 GB). Q4/Q8 solo distinguen precisión de cuantización dentro de la misma familia. SD-Turbo es una base destilada distinta y está diseñada para 1–4 pasos; AICreativeJ la ejecuta con 4 pasos, CFG 1.0 y Euler ancestral. No debe describirse como una versión de mayor calidad que SD 1.5: su ventaja prevista es la velocidad. Solo se permite mantener un archivo de motor instalado. La aplicación bloquea las otras descargas hasta desinstalar el actual y valida la cabecera GGUF; para SD-Turbo también valida tamaño exacto y SHA-256.
+El catálogo contiene tres motores con diferencias reales:
 
-La descarga del modelo se realiza con Android DownloadManager, restringida a Wi-Fi y con redes móviles e itinerancia deshabilitadas. También se rechazan conexiones que Android identifique como medidas. La inferencia local y la voz TTS seleccionada no necesitan una conexión de red; si no hay voz española offline instalada, el vídeo se exporta sin narración.
+| Motor | Descarga aproximada | Perfil de generación |
+|---|---:|---|
+| Stable Diffusion 1.5 Q4_0 | 1,57 GB | Generalista; 8–30 pasos según esfuerzo |
+| DreamShaper 7 LCM Q4_0 | 1,63 GB | Realista; sampler y scheduler LCM, 6 pasos |
+| SD-Turbo Q4_0 | 1,85 GB | Destilado para velocidad; Euler ancestral, 4 pasos |
 
-### Modelos de mayor tamaño pendientes
+DreamShaper LCM incorpora una destilación LCM fusionada en el modelo; SD-Turbo es otra familia destilada. No son simplemente tres cuantizaciones del mismo checkpoint. Se ha eliminado la presentación de Q4/Q8/F16 como motores separados, porque la diferencia de precisión y tamaño no aporta una elección de estilo o arquitectura suficientemente distinta.
 
-SDXL no se añade como un botón de descarga todavía. Las conversiones GGUF públicas revisadas distribuyen los componentes UNet, CLIP y VAE por separado; el archivo UNet Q4_K_S de ~1,49 GB no es por sí solo un SDXL completo. El checkpoint SDXL completo en safetensors ronda 6,94 GB y exigiría revisar memoria y soporte de formato. Para incorporarlo se debe empaquetar/validar el conjunto completo, adaptar el cargador y probar memoria pico, velocidad y temperatura en el móvil real. No se debe mostrar como motor descargable hasta superar esas pruebas.
+Solo se permite mantener un motor instalado. Los demás quedan bloqueados hasta desinstalar el actual. Las descargas se validan como GGUF y, para SD-Turbo, se comprueban tamaño exacto y SHA-256. DreamShaper LCM se descarga desde un repositorio que publica su licencia CreativeML OpenRAIL-M y atribución a DreamShaper 7 y LCM-LoRA; la app debe conservar esas atribuciones.
 
 ## Perfiles de ejecución reales
+
 
 El backend nativo acepta el parámetro `n_threads`, por lo que los perfiles modifican el paralelismo de CPU:
 
