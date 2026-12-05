@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, capcero-bootstrap, video-generator-v1, universal-video-engine, aicreativej-ui-settings-v1, aicreativej-progress-v2, aicreativej-effort-progress-v3, aicreativej-production-pipeline-v4 ]
+    branches: [ main, capcero-bootstrap, video-generator-v1, universal-video-engine, aicreativej-ui-settings-v1, aicreativej-progress-v2, aicreativej-effort-progress-v3, aicreativej-production-pipeline-v4, aicreativej-resource-management-v5 ]
 
 jobs:
   build:
