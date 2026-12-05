@@ -18,8 +18,17 @@ class NativeDiffusionGenerator(private val modelFile: File) : AutoCloseable {
 
     init {
         check(nativeAvailable) { "El motor de difusión nativo no está disponible en esta compilación." }
-        check(modelFile.exists() && modelFile.length() > 0L) {
+        check(modelFile.isFile && modelFile.length() >= 4L) {
             "No se encuentra el modelo de imágenes. Descárgalo antes de generar."
+        }
+        val hasGgufHeader = runCatching {
+            modelFile.inputStream().use { input ->
+                val header = ByteArray(4)
+                input.read(header) == 4 && header.contentEquals("GGUF".toByteArray(Charsets.US_ASCII))
+            }
+        }.getOrDefault(false)
+        check(hasGgufHeader) {
+            "El archivo del modelo no tiene una cabecera GGUF válida. Elimínalo y vuelve a descargarlo."
         }
         nativeContext = nativeCreateContext(modelFile.absolutePath)
         check(nativeContext != 0L) {
