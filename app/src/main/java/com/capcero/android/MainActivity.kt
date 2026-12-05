@@ -325,10 +325,8 @@ private fun CreativeStudio(activity: MainActivity) {
                             }
                             Divider(color = Color(0xFF343A58))
                             Text("RAM recomendada para ${selectedProfile.label}", fontWeight = FontWeight.SemiBold)
-                            Text("RAM física orientativa: ${selectedProfile.recommendedTotalRamGb} GB o más", color = Cyan)
-                            Text("RAM libre recomendada antes de generar: ${selectedProfile.recommendedFreeRamGb} GB", color = Cyan)
-                            Text("Tu móvil ahora: ${"%.1f".format(freeRamGb)} GB libres de ${"%.1f".format(totalRamGb)} GB físicos detectados.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                            Text("Son recomendaciones aproximadas, no requisitos certificados. La RAM extendida no equivale a RAM física y no garantiza que el nivel Ultra funcione.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
+                            Text("Memoria detectada ahora: ${"%.1f".format(freeRamGb)} GB libres de ${"%.1f".format(totalRamGb)} GB físicos.", color = Cyan)
+                            Text("No mostraremos mínimos de RAM inventados: el consumo real depende del modelo, resolución, backend y escenas. Los umbrales se fijarán después de pruebas reales. La RAM extendida no equivale a RAM física.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                             Divider(color = Color(0xFF343A58))
                             Text("Ajuste manual de pasos: ${steps.toInt()}", fontWeight = FontWeight.SemiBold)
                             Slider(value = steps, onValueChange = { steps = it },
