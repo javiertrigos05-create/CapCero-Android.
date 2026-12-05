@@ -9,7 +9,7 @@ Aplicación Android nativa en desarrollo para convertir una referencia y un guio
 - Selector de dirección visual: cinematográfico, anime, documental, 3D, acuarela y pixel art.
 - Generación de imágenes por escena con Stable Diffusion 1.5 mediante stable-diffusion.cpp (ARM64). Se adapta la composición del prompt a 9:16, 16:9 o 1:1.
 - Modelo descargado bajo demanda; no se incluye en el APK.
-- Narración española mediante Text-to-Speech del dispositivo cuando hay una voz española instalada.
+- Narración española mediante Text-to-Speech del dispositivo únicamente cuando hay una voz española instalada que no requiera conexión; si no existe, el vídeo se exporta sin narración para evitar una voz online.
 - Montaje MP4 con AndroidX Media3 Transformer.
 - Copia del vídeo a la galería del sistema, en Películas/AICreativeJ, y acciones para abrir o compartir.
 - Catálogo de tres variantes cuantizadas de Stable Diffusion 1.5 (Q4_0, Q5_0, Q8_0), con tamaño real del archivo y botón para desinstalar. Solo puede permanecer una variante instalada a la vez; los demás botones quedan bloqueados hasta desinstalarla.
@@ -33,7 +33,7 @@ El motor nativo mantiene un único contexto Stable Diffusion cargado durante tod
 
 La pantalla principal adopta una navegación móvil con Inicio, Crear, Mis vídeos y Ajustes. La selección de motor y los perfiles de recursos están en Crear; los ajustes conservan los niveles de esfuerzo y resolución manual. Más pasos pueden aumentar el tiempo de cálculo, pero no garantizan una mejora visual. El backend actual usa CPU ARM64 y no ofrece controles de NPU/GPU.
 
-La referencia gráfica AICreativeJ se ha generado como concepto visual, pero aún no está empaquetada como recurso gráfico dentro del APK.
+El icono de AICreativeJ está empaquetado como recurso adaptativo y se reutiliza en la cabecera de la aplicación.
 
 ## Progreso y rendimiento
 
@@ -69,7 +69,7 @@ Consulta `THIRD_PARTY_NOTICES.md` para los avisos del motor nativo.
 
 ### Funciona en esta rama
 - Generación local de ilustraciones por escena mediante Stable Diffusion 1.5 GGUF en CPU ARM64.
-- Montaje MP4 con imágenes fijas, movimiento de cámara tipo Ken Burns y narración TTS de Android cuando el servicio de voz está disponible.
+- Montaje MP4 con imágenes fijas, movimiento de cámara tipo Ken Burns y narración TTS offline si hay una voz española sin conexión instalada.
 - Exportación 540p, 720p o 1080p y formatos 9:16, 16:9 y 1:1. La resolución final amplía las imágenes generadas; no crea detalle nativo adicional.
 - Biblioteca local de MP4, acceso Abrir/Compartir y lista de proyectos recientes en Inicio.
 - Comprobación de espacio disponible, avisos de poca memoria/temperatura y validación del MP4 tras exportar.
