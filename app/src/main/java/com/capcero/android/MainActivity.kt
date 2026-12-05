@@ -155,7 +155,7 @@ private fun CreativeStudio(activity: MainActivity) {
                                 Button(onClick = { tab = AppTab.CREATE }, shape = RoundedCornerShape(50)) { Text("➜") }
                             }
                         }
-                        ModelStatusCard(modelReady, onDelete = { showDeleteDialog = true }, onDownload = {
+                        ModelStatusCard(modelReady, modelFile(activity).length(), onDelete = { showDeleteDialog = true }, onDownload = {
                             status = "Iniciando descarga del modelo…"
                             downloadImageModel(activity, onStatus = { status = it }, onComplete = {
                                 modelReady = true; status = "Modelo descargado."
@@ -245,11 +245,11 @@ private fun CreativeStudio(activity: MainActivity) {
                         ModelStatusCard(modelReady, onDelete = { showDeleteDialog = true }, onDownload = {
                             downloadImageModel(activity, onStatus = { status = it }, onComplete = { modelReady = true; status = "Modelo descargado." })
                         })
-                        StudioCard("04 · Generación") {
+                        StudioCard("05 · Generación") {
                             Button(onClick = {
                                 busy = true; generationStartedAt = System.currentTimeMillis(); generationElapsedSeconds = 0L; generationPercent = 0; generationStage = "Preparando escenas"; progressKnown = false; remainingMs = null; exportedFile = null; savedUri = null
                                 VideoGenerator(activity).generate(
-                                    title = title, script = script, style = selectedStyle, modelFile = modelFile(activity),
+                                    title = title, script = script, reference = instructions, style = selectedStyle, modelFile = modelFile(activity),
                                     steps = steps.toInt(),
                                     resolution = resolution,
                                     aspectRatio = aspectRatio,
@@ -267,7 +267,7 @@ private fun CreativeStudio(activity: MainActivity) {
                                             val uri = saveVideoToGallery(activity, file)
                                             activity.runOnUiThread {
                                                 busy = false; savedUri = uri
-                                                status = if (uri != null) "Vídeo guardado en Películas/IA-J-Creative." else "MP4 creado; no se pudo copiar a la galería."
+                                                status = if (uri != null) "Vídeo guardado en Películas/AICreativeJ." else "MP4 creado; no se pudo copiar a la galería."
                                             }
                                         }.start()
                                     },
@@ -439,13 +439,13 @@ private fun HeroHeader(compact: Boolean = false) {
 }
 
 @Composable
-private fun ModelStatusCard(ready: Boolean, onDelete: () -> Unit, onDownload: () -> Unit) {
+private fun ModelStatusCard(ready: Boolean, modelSizeBytes: Long, onDelete: () -> Unit, onDownload: () -> Unit) {
     StudioCard("Motor visual", "Stable Diffusion 1.5 · ${if (ready) "Instalado" else "Pendiente"}") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("▦", color = Violet, style = MaterialTheme.typography.displaySmall)
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Text(if (ready) "Modelo listo" else "Modelo no instalado", fontWeight = FontWeight.SemiBold)
-                Text("Espacio ocupado: ${if (ready) "1,7 GB aprox." else "0 GB"}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Espacio ocupado: ${if (ready) formatBytes(modelSizeBytes) else "0 B"}", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             if (ready) OutlinedButton(onClick = onDelete) { Text("Eliminar") } else Button(onClick = onDownload) { Text("Descargar") }
         }
