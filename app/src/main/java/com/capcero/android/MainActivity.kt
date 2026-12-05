@@ -108,10 +108,11 @@ private fun CreativeStudio(activity: MainActivity) {
     var aspectRatio by remember { mutableStateOf(prefs.getString("aspect_ratio", "9:16") ?: "9:16") }
     var outputQuality by remember { mutableStateOf(prefs.getString("output_quality", "720p") ?: "720p") }
     LaunchedEffect(tab) {
-        if (tab == AppTab.SETTINGS || tab == AppTab.CREATE) {
+        while (tab == AppTab.SETTINGS || tab == AppTab.CREATE) {
             val memory = readMemoryInfo(activity)
             freeRamGb = memory.first
             totalRamGb = memory.second
+            delay(2_000L)
         }
     }
     var modelReady by remember { mutableStateOf(installedEngine != null) }
@@ -306,7 +307,7 @@ private fun CreativeStudio(activity: MainActivity) {
                             }
                             Text("720p y 1080p son resoluciones de exportación. La imagen generada por el modelo se amplía para encajar; ampliarla no crea detalle nuevo ni equivale a generar imágenes nativas a esa resolución.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                         }
-                        StudioCard("05 · Nivel de esfuerzo", "Ajusta cuánto trabajo dedica el motor a cada imagen. Más esfuerzo requiere más tiempo y recursos; no cambia la resolución final del MP4 ni garantiza por sí solo un mejor resultado.") {
+                        StudioCard("05 · Nivel de esfuerzo", "Ajusta el trabajo dedicado a generar las imágenes. Los niveles altos tardan más y consumen más recursos; pueden aportar más detalle, pero no garantizan una mejora en cada escena. No cambian la resolución de exportación del MP4.") {
                             SpeedMode.values().forEach { mode ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     RadioButton(selected = speed == mode, onClick = {
@@ -322,6 +323,12 @@ private fun CreativeStudio(activity: MainActivity) {
                                     }
                                 }
                             }
+                            val effortEngineNote = when {
+                                installedEngine?.isTurbo == true -> "SD-Turbo está destilado para 4 pasos: este motor mantiene esos 4 pasos aunque cambies el nivel. El nivel sí puede cambiar la resolución interna."
+                                installedEngine?.isLcm == true -> "DreamShaper LCM está ajustado para 6 pasos: este motor mantiene esos 6 pasos aunque cambies el nivel. El nivel sí puede cambiar la resolución interna."
+                                else -> "Con Stable Diffusion 1.5, el nivel modifica los pasos de inferencia y la resolución interna."
+                            }
+                            Text(effortEngineNote, color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
                         }
                         EngineCatalogCard(
                             installedEngine = installedEngine,
