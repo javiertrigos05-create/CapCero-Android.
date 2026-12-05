@@ -298,11 +298,25 @@ class VideoGenerator(private val context: Context) {
                 exportWithAudio(null)
                 return@TextToSpeech
             }
-            val language = tts.setLanguage(Locale("es", "ES"))
-            if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
+            // The app must not rely on an online TTS voice. If Android has no
+            // installed offline Spanish voice, export without narration rather than use data.
+            val offlineSpanishVoice = runCatching {
+                tts.voices
+                    ?.filter { it.locale.language == "es" && !it.isNetworkConnectionRequired }
+                    ?.sortedBy { it.locale.country != "ES" }
+                    ?.firstOrNull()
+            }.getOrNull()
+            if (offlineSpanishVoice == null) {
+                postStatus(onStatus, "No hay una voz española sin conexión instalada. El vídeo se exportará sin narración para evitar consumo de datos.")
                 exportWithAudio(null)
                 return@TextToSpeech
             }
+            val language = tts.isLanguageAvailable(offlineSpanishVoice.locale)
+            if (language < TextToSpeech.LANG_AVAILABLE) {
+                exportWithAudio(null)
+                return@TextToSpeech
+            }
+            tts.voice = offlineSpanishVoice
             tts.setSpeechRate(0.98f)
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
