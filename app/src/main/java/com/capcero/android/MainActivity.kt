@@ -89,6 +89,8 @@ private fun CreativeStudio(activity: MainActivity) {
         }
     }
     var resolution by remember { mutableStateOf(prefs.getString("resolution", "512 × 768") ?: "512 × 768") }
+    var aspectRatio by remember { mutableStateOf(prefs.getString("aspect_ratio", "9:16") ?: "9:16") }
+    var outputQuality by remember { mutableStateOf(prefs.getString("output_quality", "720p") ?: "720p") }
     LaunchedEffect(tab) {
         if (tab == AppTab.SETTINGS) {
             val memory = readMemoryInfo(activity)
@@ -200,6 +202,37 @@ private fun CreativeStudio(activity: MainActivity) {
                                 }
                             }
                         }
+                        StudioCard("04 · Formato de salida", "Elige dónde se verá el vídeo y su resolución de exportación.") {
+                            Text("Relación de aspecto", fontWeight = FontWeight.SemiBold)
+                            listOf("9:16" to "Vertical · TikTok, Reels y Shorts", "16:9" to "Horizontal · YouTube y pantallas", "1:1" to "Cuadrado · publicaciones").forEach { (ratio, label) ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = aspectRatio == ratio, onClick = {
+                                        aspectRatio = ratio
+                                        prefs.edit().putString("aspect_ratio", ratio).apply()
+                                    })
+                                    Column {
+                                        Text(ratio, fontWeight = FontWeight.SemiBold)
+                                        Text(label, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                            Divider(color = Color(0xFF343A58))
+                            Text("Resolución final", fontWeight = FontWeight.SemiBold)
+                            listOf("540p", "720p", "1080p").forEach { quality ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = outputQuality == quality, onClick = {
+                                        outputQuality = quality
+                                        prefs.edit().putString("output_quality", quality).apply()
+                                    })
+                                    Text(when (quality) {
+                                        "540p" -> "540p · exportación ligera"
+                                        "720p" -> "720p · estándar recomendado"
+                                        else -> "1080p · exportación más exigente"
+                                    })
+                                }
+                            }
+                            Text("720p y 1080p son resoluciones de exportación. La imagen generada por el modelo se amplía para encajar; ampliarla no crea detalle nuevo ni equivale a generar imágenes nativas a esa resolución.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
+                        }
                         ModelStatusCard(modelReady, onDelete = { showDeleteDialog = true }, onDownload = {
                             downloadImageModel(activity, onStatus = { status = it }, onComplete = { modelReady = true; status = "Modelo descargado." })
                         })
@@ -210,6 +243,8 @@ private fun CreativeStudio(activity: MainActivity) {
                                     title = title, script = script, style = selectedStyle, modelFile = modelFile(activity),
                                     steps = steps.toInt(),
                                     resolution = resolution,
+                                    aspectRatio = aspectRatio,
+                                    outputQuality = outputQuality,
                                     onStatus = { status = it },
                                     onProgress = { p ->
                                         generationPercent = p.percent.coerceIn(0, 100)
@@ -308,6 +343,11 @@ private fun CreativeStudio(activity: MainActivity) {
                                 }
                             }
                             Text("El motor actual usa CPU ARM64. No hay un control real de GPU/NPU disponible en esta integración.", color = Color(0xFFFFD18B), style = MaterialTheme.typography.bodySmall)
+                        }
+                        StudioCard("Formato predeterminado") {
+                            Text("Relación de aspecto: $aspectRatio")
+                            Text("Resolución de exportación: $outputQuality")
+                            Text("Puedes cambiar estos valores antes de generar cada vídeo.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         StudioCard("Modelo instalado") {
                             Text("Stable Diffusion 1.5 · ${if (modelReady) "instalado" else "no instalado"}")
