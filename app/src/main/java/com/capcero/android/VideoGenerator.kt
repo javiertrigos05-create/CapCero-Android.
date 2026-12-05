@@ -143,10 +143,20 @@ class VideoGenerator(private val context: Context) {
                         postStatus(onStatus, "Generando imagen ${index + 1} de ${scenes.size} (${style.label})…")
                         val prompt = buildVisualPrompt(title, scene, reference, style, index, scenes.size, aspectRatio)
                         val isTurboEngine = modelFile.name.startsWith("sd_turbo_", ignoreCase = true)
-                        val engineSteps = if (isTurboEngine) 4 else steps.coerceIn(8, 30)
-                        val engineCfgScale = if (isTurboEngine) 1.0f else 7.0f
-                        if (isTurboEngine) {
-                            postStatus(onStatus, "SD-Turbo: generación destilada en 4 pasos · CFG 1.0")
+                        val isLcmEngine = modelFile.name.contains("lcm", ignoreCase = true)
+                        val engineSteps = when {
+                            isTurboEngine -> 4
+                            isLcmEngine -> 6
+                            else -> steps.coerceIn(8, 30)
+                        }
+                        val engineCfgScale = when {
+                            isTurboEngine -> 1.0f
+                            isLcmEngine -> 1.5f
+                            else -> 7.0f
+                        }
+                        when {
+                            isTurboEngine -> postStatus(onStatus, "SD-Turbo: 4 pasos destilados · CFG 1.0")
+                            isLcmEngine -> postStatus(onStatus, "DreamShaper LCM: 6 pasos · CFG 1.5 · sampler LCM")
                         }
                         val bitmap = diffusion.generate(
                             prompt,
