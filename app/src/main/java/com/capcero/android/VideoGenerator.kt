@@ -229,7 +229,7 @@ class VideoGenerator(private val context: Context) {
                 postStatus(onStatus, "Imágenes terminadas. Preparando narración…")
                 postProgress(onProgress, GenerationProgress(82, "Preparando narración", null))
                 if (cancellationRequested.get()) error("Generación cancelada antes de exportar.")
-                createNarrationAndExport(script, sceneFiles, outputDir, jobId, aspectRatio, outputQuality, onStatus, onProgress, onComplete, onError)
+                createNarrationAndExport(script, sceneFiles, outputDir, jobId, aspectRatio, outputQuality, cancellationRequested, onStatus, onProgress, onComplete, onError)
             } catch (error: Throwable) {
                 sceneFiles.forEach { it.delete() }
                 postError(onError, error.message ?: "No se pudieron generar las escenas.")
@@ -309,6 +309,7 @@ class VideoGenerator(private val context: Context) {
         jobId: String,
         aspectRatio: String,
         outputQuality: String,
+        cancellationRequested: AtomicBoolean,
         onStatus: (String) -> Unit,
         onProgress: (GenerationProgress) -> Unit,
         onComplete: (File) -> Unit,
@@ -316,9 +317,21 @@ class VideoGenerator(private val context: Context) {
     ) {
         val completed = AtomicBoolean(false)
         val audioFile = File(outputDir, "${jobId}_voice.wav")
+        fun cancelNarration(ttsInstance: TextToSpeech?) {
+            if (!completed.compareAndSet(false, true)) return
+            runCatching { ttsInstance?.stop() }
+            runCatching { ttsInstance?.shutdown() }
+            audioFile.delete()
+            sceneFiles.forEach { it.delete() }
+            postError(onError, "Generación cancelada durante la narración o antes de exportar.")
+        }
         lateinit var tts: TextToSpeech
 
         fun exportWithAudio(file: File?) {
+            if (cancellationRequested.get()) {
+                cancelNarration(if (::tts.isInitialized) tts else null)
+                return
+            }
             if (!completed.compareAndSet(false, true)) return
             runCatching { tts.shutdown() }
             val usableAudio = file?.takeIf { it.exists() && it.length() > 0L }
@@ -329,10 +342,14 @@ class VideoGenerator(private val context: Context) {
             }
             postProgress(onProgress, GenerationProgress(85, if (usableAudio == null) "Exportando vídeo sin narración" else "Narración lista · exportando vídeo", null))
             exportVideo(sceneFiles, usableAudio,
-                outputDir, jobId, aspectRatio, outputQuality, onStatus, onProgress, onComplete, onError)
+                outputDir, jobId, aspectRatio, outputQuality, cancellationRequested, onStatus, onProgress, onComplete, onError)
         }
 
         tts = TextToSpeech(context) { status ->
+            if (cancellationRequested.get()) {
+                cancelNarration(tts)
+                return@TextToSpeech
+            }
             if (status != TextToSpeech.SUCCESS) {
                 exportWithAudio(null)
                 return@TextToSpeech
@@ -364,6 +381,10 @@ class VideoGenerator(private val context: Context) {
                 override fun onError(utteranceId: String?) = exportWithAudio(null)
                 override fun onError(utteranceId: String?, errorCode: Int) = exportWithAudio(null)
             })
+            if (cancellationRequested.get()) {
+                cancelNarration(tts)
+                return@TextToSpeech
+            }
             val result = tts.synthesizeToFile(script, Bundle(), audioFile, jobId)
             if (result != TextToSpeech.SUCCESS) exportWithAudio(null)
             else postStatus(onStatus, "Narrando el guion y montando las escenas…")
@@ -377,6 +398,7 @@ class VideoGenerator(private val context: Context) {
         jobId: String,
         aspectRatio: String,
         outputQuality: String,
+        cancellationRequested: AtomicBoolean,
         onStatus: (String) -> Unit,
         onProgress: (GenerationProgress) -> Unit,
         onComplete: (File) -> Unit,
@@ -477,6 +499,16 @@ class VideoGenerator(private val context: Context) {
                 val pollProgress = object : Runnable {
                     override fun run() {
                         if (exportFinished.get()) return
+                        if (cancellationRequested.get()) {
+                            if (exportFinished.compareAndSet(false, true)) {
+                                runCatching { transformer.cancel() }
+                                output.delete()
+                                sceneFiles.forEach { it.delete() }
+                                audioFile?.delete()
+                                onError("Generación cancelada durante la exportación del MP4.")
+                            }
+                            return
+                        }
                         val state = transformer.getProgress(progressHolder)
                         if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
                             val fraction = (progressHolder.progress / 100f).coerceIn(0f, 1f)
