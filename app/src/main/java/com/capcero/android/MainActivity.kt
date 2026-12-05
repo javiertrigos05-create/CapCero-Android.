@@ -14,6 +14,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -456,7 +458,11 @@ private fun CreativeStudio(activity: MainActivity) {
 @Composable
 private fun HeroHeader(compact: Boolean = false) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("✦  J  ✦", color = Color(0xFFFFC45B), style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Black)
+        Image(
+            painter = painterResource(id = R.drawable.ic_launcher_art),
+            contentDescription = "Icono oficial de AICreativeJ",
+            modifier = Modifier.size(if (compact) 64.dp else 104.dp)
+        )
         Text("AICreativeJ", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
         Text("Convierte tus ideas en vídeos épicos", color = Muted, style = MaterialTheme.typography.bodyLarge)
     }
