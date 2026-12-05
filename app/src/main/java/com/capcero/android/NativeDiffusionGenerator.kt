@@ -16,6 +16,7 @@ class NativeDiffusionGenerator(private val modelFile: File, private val cpuThrea
     private val closed = AtomicBoolean(false)
     private val nativeContext: Long
     private val isTurbo: Boolean = modelFile.name.startsWith("sd_turbo_", ignoreCase = true)
+    private val isLcm: Boolean = modelFile.name.contains("lcm", ignoreCase = true)
 
     init {
         check(nativeAvailable) { "El motor de difusión nativo no está disponible en esta compilación." }
@@ -41,7 +42,7 @@ class NativeDiffusionGenerator(private val modelFile: File, private val cpuThrea
         prompt: String,
         seed: Long,
         steps: Int = 20,
-        cfgScale: Float = if (isTurbo) 1.0f else 7.0f,
+        cfgScale: Float = when { isLcm -> 1.5f; isTurbo -> 1.0f; else -> 7.0f },
         width: Int = 512,
         height: Int = 768,
         progressListener: DiffusionProgressListener? = null
@@ -53,8 +54,9 @@ class NativeDiffusionGenerator(private val modelFile: File, private val cpuThrea
         val pixels = nativeGenerateImage(
             nativeContext,
             prompt,
-            steps.coerceIn(if (isTurbo) 1 else 8, 30),
+            steps.coerceIn(if (isTurbo || isLcm) 1 else 8, 30),
             cfgScale,
+            if (isLcm) 9 else if (isTurbo) 1 else 1,
             seed,
             width,
             height,
@@ -77,6 +79,7 @@ class NativeDiffusionGenerator(private val modelFile: File, private val cpuThrea
         prompt: String,
         steps: Int,
         cfgScale: Float,
+        sampleMethod: Int,
         seed: Long,
         width: Int,
         height: Int,
