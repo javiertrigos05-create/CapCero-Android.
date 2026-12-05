@@ -44,16 +44,16 @@ enum class EngineVariant(
 
 enum class EngineRuntimeProfile(val label: String, val description: String) {
     LOW_RAM(
-        "Menos consumo de RAM",
-        "Limita la generación a 2 hilos de CPU para reducir trabajo concurrente. Puede tardar más."
+        "Menos consumo (2 hilos)",
+        "Reduce el trabajo paralelo y puede moderar la memoria temporal, pero no reduce la RAM base que necesita el modelo. Puede tardar más."
     ),
     BALANCED(
         "Equilibrado",
         "Usa aproximadamente la mitad de los procesadores lógicos disponibles."
     ),
     SPEED(
-        "Priorizar velocidad",
-        "Usa todos los procesadores lógicos disponibles. Puede aumentar el uso de RAM, batería y temperatura."
+        "Más velocidad (todos los hilos)",
+        "Permite usar todos los procesadores lógicos. Puede acelerar el cálculo, pero también aumentar memoria temporal, batería y temperatura."
     );
 
     fun cpuThreads(availableProcessors: Int = Runtime.getRuntime().availableProcessors()): Int {
