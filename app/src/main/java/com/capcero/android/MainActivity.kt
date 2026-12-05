@@ -48,15 +48,14 @@ class MainActivity : ComponentActivity() {
 
 private enum class AppTab { HOME, CREATE, VIDEOS, SETTINGS }
 private enum class SpeedMode(
-    val label: String, val steps: Int, val resolution: String,
-    val recommendedTotalRamGb: Int, val recommendedFreeRamGb: Int, val description: String
+    val label: String, val steps: Int, val resolution: String, val description: String
 ) {
-    BASIC("Básico", 8, "384 × 576", 4, 2, "Prioriza velocidad y consumo contenido."),
-    MEDIUM("Medio", 12, "384 × 576", 6, 2, "Rápido para pruebas y vídeos sencillos."),
-    HIGH("Alto", 16, "512 × 768", 8, 3, "Más detalle con consumo moderado-alto."),
-    VERY_HIGH("Súper alto", 20, "512 × 768", 8, 4, "Más esfuerzo de cálculo y tiempo."),
-    MAXIMUM("Máximo", 26, "640 × 960", 12, 6, "Resolución y pasos elevados; requiere bastante memoria."),
-    ULTRA("Ultra", 30, "640 × 960", 16, 8, "Exige el máximo al motor y puede cerrar la app si falta memoria.")
+    BASIC("Básico", 8, "384 × 576", "Menos iteraciones y resolución interna contenida."),
+    MEDIUM("Medio", 12, "384 × 576", "Equilibrio inicial entre detalle y tiempo."),
+    HIGH("Alto", 16, "512 × 768", "Más iteraciones y resolución interna."),
+    VERY_HIGH("Súper alto", 20, "512 × 768", "Mayor esfuerzo de inferencia y tiempo."),
+    MAXIMUM("Máximo", 26, "640 × 960", "Configuración exigente de iteraciones y resolución."),
+    ULTRA("Ultra", 30, "640 × 960", "Máxima configuración disponible en este motor.")
 }
 
 private enum class ResourcePreference(val label: String, val description: String) {
@@ -392,7 +391,10 @@ private fun CreativeStudio(activity: MainActivity) {
                         }
                         StudioCard("Modelo instalado") {
                             Text("Stable Diffusion 1.5 · ${if (modelReady) "instalado" else "no instalado"}")
-                            Text("El modelo ocupa aproximadamente 1,7 GB. Su tamaño no representa la RAM que necesitará durante la generación.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            val installedModel = modelFile(activity)
+                            Text("Tamaño descargado: ${if (modelReady) formatBytes(installedModel.length()) else "0 B"}. El tamaño en disco no equivale al pico de RAM durante la inferencia.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Ubicación: ${installedModel.absolutePath}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Se guarda en el almacenamiento privado de AICreativeJ y Android lo elimina al desinstalar la aplicación.", color = Muted, style = MaterialTheme.typography.bodySmall)
                             if (modelReady) OutlinedButton(onClick = { showDeleteDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Eliminar modelo y liberar espacio") }
                             else Button(onClick = {
                                 downloadImageModel(activity, onStatus = { status = it }, onComplete = { modelReady = true; status = "Modelo descargado." })
@@ -536,6 +538,15 @@ private fun readMemoryInfo(activity: Context): Pair<Float, Float> {
     manager.getMemoryInfo(info)
     val gb = 1024.0 * 1024.0 * 1024.0
     return Pair((info.availMem / gb).toFloat(), (info.totalMem / gb).toFloat())
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 B"
+    val units = arrayOf("B", "KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = 0
+    while (value >= 1024.0 && unit < units.lastIndex) { value /= 1024.0; unit++ }
+    return String.format(Locale.ROOT, "%.2f %s", value, units[unit])
 }
 
 private fun formatDuration(ms: Long): String {
