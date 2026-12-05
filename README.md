@@ -12,14 +12,14 @@ Aplicación Android nativa en desarrollo para convertir una referencia y un guio
 - Narración española mediante Text-to-Speech del dispositivo únicamente cuando hay una voz española instalada que no requiera conexión; si no existe, el vídeo se exporta sin narración para evitar una voz online.
 - Montaje MP4 con AndroidX Media3 Transformer.
 - Copia del vídeo a la galería del sistema, en Películas/AICreativeJ, y acciones para abrir o compartir.
-- Catálogo de dos familias de generación: Stable Diffusion 1.5 (Q4_0, Q8_0 y F16) y SD-Turbo (Q4_0 y Q8_0). Q4/Q8 son niveles de precisión, no motores distintos. Solo puede permanecer un archivo de motor instalado a la vez; los demás botones quedan bloqueados hasta desinstalarlo.
+- Catálogo de tres enfoques: Stable Diffusion 1.5 Q4_0 (compacto), Stable Diffusion 1.5 Q8_0 (más precisión de pesos), DreamShaper 7 LCM Q4_0 (estilo realista/LCM) y SD-Turbo Q4_0 (destilado para velocidad). Q4/Q8 son niveles de precisión, no arquitecturas distintas. Solo puede permanecer un archivo de motor instalado a la vez.
 - Descargas con DownloadManager restringidas a Wi-Fi no medido, sin itinerancia ni redes móviles. La generación local no necesita conexión después de instalar el modelo.
 - Perfil de ejecución en la pantalla Crear: menos hilos, equilibrado o todos los hilos. El ajuste modifica el número de hilos de CPU del backend; el modo de menos hilos no reduce la memoria base que requiere el modelo ni garantiza un ahorro concreto de RAM.
 - División del guion en escenas de hasta 520 caracteres; se conserva el texto y se informa si supera el límite actual de 12 escenas, en lugar de omitir escenas silenciosamente.
 
 ## Modelo local
 
-El catálogo ya no presenta tres cuantizaciones casi idénticas como si fueran motores distintos. Ofrece dos familias: Stable Diffusion 1.5 Q4_0 (~1,57 GB), Q8_0 (~1,76 GB) o F16 (~2,13 GB), y SD-Turbo Q4_0 (~1,85 GB) o Q8_0 (~2,15 GB). SD-Turbo es una variante destilada de otra base, preparada para muestrear en 1–4 pasos; el pipeline de AICreativeJ la configura con 4 pasos, CFG 1.0 y Euler ancestral. Está orientada a velocidad y no garantiza más detalle que SD 1.5. Los tamaños y hashes de SD-Turbo se contrastan con la ficha del conversor GGUF. Solo se permite instalar un archivo de motor a la vez. El archivo se guarda en el directorio privado de archivos externos de la app (`Android/data/<paquete>/files/Download`); desinstalarlo libera espacio sin borrar vídeos. Al desinstalar AICreativeJ, Android elimina también su almacenamiento privado. La inferencia local no necesita una API ni cuenta.
+El catálogo separa cuatro descargas útiles: Stable Diffusion 1.5 Q4_0 (~1,57 GB) como opción compacta, Stable Diffusion 1.5 Q8_0 (~1,76 GB) como opción de mayor precisión de pesos, DreamShaper 7 LCM Q4_0 (~1,63 GB) como variante estilística con sampler/scheduler LCM y SD-Turbo Q4_0 (~1,85 GB) como opción destilada de velocidad. Q4/Q8 no son arquitecturas distintas; la diferencia visual de Q8 debe medirse y no se garantiza. SD-Turbo usa 4 pasos, CFG 1.0 y Euler ancestral; DreamShaper LCM usa 6 pasos, CFG 1.5 y LCM sampler/scheduler. Solo se permite instalar un archivo de motor a la vez. Solo se permite instalar un archivo de motor a la vez. El archivo se guarda en el directorio privado de archivos externos de la app (`Android/data/<paquete>/files/Download`); desinstalarlo libera espacio sin borrar vídeos. Al desinstalar AICreativeJ, Android elimina también su almacenamiento privado. La inferencia local no necesita una API ni cuenta.
 
 El motor nativo se compila para ARM64 con Android NDK y CMake. El backend actual usa CPU; no se anuncia aceleración NPU para dispositivos MediaTek. El tiempo de generación dependerá del móvil, de la memoria disponible y de los pasos de difusión. El catálogo solo inicia descargas cuando Android informa de una conexión Wi-Fi no medida y configura DownloadManager para aceptar exclusivamente Wi-Fi, sin itinerancia ni redes móviles. Un punto de acceso Wi-Fi podría depender de datos móviles del dispositivo que lo proporciona; Android debe marcar esa red como medida para que la app la rechace.
 
@@ -68,7 +68,7 @@ Consulta `THIRD_PARTY_NOTICES.md` para los avisos del motor nativo.
 ## Estado de las funciones y límites del motor
 
 ### Funciona en esta rama
-- Generación local de ilustraciones por escena mediante Stable Diffusion 1.5 GGUF o SD-Turbo GGUF en CPU ARM64. SD-Turbo usa su configuración destilada de cuatro pasos y CFG 1.0.
+- Generación local de ilustraciones por escena mediante Stable Diffusion 1.5 Q4/Q8, DreamShaper 7 LCM GGUF o SD-Turbo GGUF en CPU ARM64. SD-Turbo usa cuatro pasos y CFG 1.0; DreamShaper LCM usa seis pasos y CFG 1.5 con sampler/scheduler LCM.
 - Montaje MP4 con imágenes fijas, movimiento de cámara tipo Ken Burns y narración TTS offline si hay una voz española sin conexión instalada.
 - Exportación 540p, 720p o 1080p y formatos 9:16, 16:9 y 1:1. La resolución final amplía las imágenes generadas; no crea detalle nativo adicional.
 - Biblioteca local de MP4, acceso Abrir/Compartir y lista de proyectos recientes en Inicio.
