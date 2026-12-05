@@ -50,6 +50,7 @@ class VideoGenerator(private val context: Context) {
     fun generate(
         title: String,
         script: String,
+        reference: String = "",
         style: VideoStyle,
         modelFile: File,
         steps: Int = 20,
@@ -98,7 +99,7 @@ class VideoGenerator(private val context: Context) {
                     sceneFiles = scenes.mapIndexed { index, scene ->
                         val started = System.currentTimeMillis()
                         postStatus(onStatus, "Generando imagen ${index + 1} de ${scenes.size} (${style.label})…")
-                        val prompt = buildVisualPrompt(title, scene, style, index, scenes.size, aspectRatio)
+                        val prompt = buildVisualPrompt(title, scene, reference, style, index, scenes.size, aspectRatio)
                         val bitmap = diffusion.generate(
                             prompt,
                             (prompt.hashCode().toLong() shl 1) xor index.toLong(),
@@ -155,9 +156,11 @@ class VideoGenerator(private val context: Context) {
         }.start()
     }
 
-    private fun buildVisualPrompt(title: String, scene: String, style: VideoStyle, index: Int, total: Int, aspectRatio: String): String {
+    private fun buildVisualPrompt(title: String, scene: String, reference: String, style: VideoStyle, index: Int, total: Int, aspectRatio: String): String {
         val cleanScene = scene.replace(Regex("[\\r\\n]+"), " ")
             .replace(Regex("\\s+"), " ").take(520)
+        val cleanReference = reference.replace(Regex("[\\r\\n]+"), " ")
+            .replace(Regex("\\s+"), " ").take(300)
         val composition = when (aspectRatio) {
             "16:9" -> "wide horizontal cinematic composition 16:9"
             "1:1" -> "balanced square composition 1:1"
@@ -165,7 +168,8 @@ class VideoGenerator(private val context: Context) {
         }
         return "${style.visualPrompt}, $composition, story film frame, " +
             "visual scene ${index + 1} of $total from the story '${title.take(100)}': " +
-            "$cleanScene. Clear subject, coherent environment, strong visual storytelling, " +
+            "creative direction: $cleanReference. Scene description: $cleanScene. " +
+            "Clear subject, coherent environment, strong visual storytelling, " +
             "professional composition, no text, no subtitles, no captions, no watermark."
     }
 
