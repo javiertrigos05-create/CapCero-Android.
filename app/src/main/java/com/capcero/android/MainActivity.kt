@@ -110,7 +110,7 @@ private fun CreativeStudio(activity: MainActivity) {
     var aspectRatio by remember { mutableStateOf(prefs.getString("aspect_ratio", "9:16") ?: "9:16") }
     var outputQuality by remember { mutableStateOf(prefs.getString("output_quality", "720p") ?: "720p") }
     LaunchedEffect(tab) {
-        if (tab == AppTab.SETTINGS) {
+        if (tab == AppTab.SETTINGS || tab == AppTab.CREATE) {
             val memory = readMemoryInfo(activity)
             freeRamGb = memory.first
             totalRamGb = memory.second
@@ -311,6 +311,8 @@ private fun CreativeStudio(activity: MainActivity) {
                         EngineCatalogCard(
                             installedEngine = installedEngine,
                             runtimeProfile = engineRuntimeProfile,
+                            availableRamGb = freeRamGb,
+                            totalRamGb = totalRamGb,
                             downloadBusy = engineDownloadBusy,
                             downloadPercent = engineDownloadPercent,
                             downloadStatus = engineDownloadStatus,
@@ -574,6 +576,8 @@ private fun HeroHeader(compact: Boolean = false) {
 private fun EngineCatalogCard(
     installedEngine: EngineVariant?,
     runtimeProfile: EngineRuntimeProfile,
+    availableRamGb: Float,
+    totalRamGb: Float,
     downloadBusy: Boolean,
     downloadPercent: Int,
     downloadStatus: String,
@@ -583,9 +587,6 @@ private fun EngineCatalogCard(
 ) {
     var catalogExpanded by remember { mutableStateOf(false) }
     var runtimeMenuExpanded by remember { mutableStateOf(false) }
-    val appContext = LocalContext.current
-    val memoryManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-    val memoryInfo = remember { ActivityManager.MemoryInfo().also { memoryManager.getMemoryInfo(it) } }
 
     StudioCard("05 · Motor visual", "Elige una variante y un perfil de ejecución. Solo se permite un modelo instalado a la vez.") {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -632,9 +633,9 @@ private fun EngineCatalogCard(
         Text("${runtimeProfile.cpuThreads()} hilos de CPU configurados en este dispositivo.", color = Cyan, style = MaterialTheme.typography.bodySmall)
         Text(runtimeProfile.description, color = Muted, style = MaterialTheme.typography.bodySmall)
         Text(
-            "RAM disponible ahora: " + formatBytes(memoryInfo.availMem) + " de " + formatBytes(memoryInfo.totalMem) +
-                if (memoryInfo.lowMemory) " · Android detecta poca memoria libre." else "",
-            color = if (memoryInfo.lowMemory) Color(0xFFFFD18B) else Muted,
+            if (totalRamGb > 0f) "RAM disponible ahora: " + String.format(Locale.getDefault(), "%.1f GB de %.1f GB", availableRamGb, totalRamGb)
+            else "Consultando memoria disponible…",
+            color = if (availableRamGb <= 1.5f && totalRamGb > 0f) Color(0xFFFFD18B) else Muted,
             style = MaterialTheme.typography.bodySmall
         )
         Text(
@@ -663,7 +664,7 @@ private fun EngineCatalogCard(
                     Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Catálogo con tres motores distintos: Stable Diffusion 1.5 generalista, DreamShaper LCM de enfoque realista y pocos pasos, y SD-Turbo destilado para velocidad. No contamos simples cambios de cuantización como motores nuevos.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("Catálogo con cuatro descargas: Stable Diffusion 1.5 Q4 compacto, SD 1.5 Q8 de mayor precisión, DreamShaper LCM realista y SD-Turbo destilado para velocidad. Q4/Q8 son cuantizaciones de una misma familia, no motores base distintos.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     EngineVariant.values().forEach { variant ->
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Panel2),
