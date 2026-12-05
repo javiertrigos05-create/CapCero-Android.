@@ -12,7 +12,7 @@ fun interface DiffusionProgressListener {
  * Keeps one Stable Diffusion context alive for the complete scene batch.
  * This avoids reloading the 1.7 GB model for every image.
  */
-class NativeDiffusionGenerator(private val modelFile: File) : AutoCloseable {
+class NativeDiffusionGenerator(private val modelFile: File, private val cpuThreads: Int) : AutoCloseable {
     private val closed = AtomicBoolean(false)
     private val nativeContext: Long
 
@@ -30,7 +30,7 @@ class NativeDiffusionGenerator(private val modelFile: File) : AutoCloseable {
         check(hasGgufHeader) {
             "El archivo del modelo no tiene una cabecera GGUF válida. Elimínalo y vuelve a descargarlo."
         }
-        nativeContext = nativeCreateContext(modelFile.absolutePath)
+        nativeContext = nativeCreateContext(modelFile.absolutePath, cpuThreads.coerceIn(1, Runtime.getRuntime().availableProcessors().coerceAtLeast(1)))
         check(nativeContext != 0L) {
             "No se pudo cargar el modelo Stable Diffusion. Comprueba el archivo y la memoria disponible."
         }
@@ -67,7 +67,7 @@ class NativeDiffusionGenerator(private val modelFile: File) : AutoCloseable {
         if (closed.compareAndSet(false, true)) nativeReleaseContext(nativeContext)
     }
 
-    private external fun nativeCreateContext(modelPath: String): Long
+    private external fun nativeCreateContext(modelPath: String, cpuThreads: Int): Long
 
     private external fun nativeGenerateImage(
         contextHandle: Long,
