@@ -4,15 +4,16 @@ Aplicación Android nativa en desarrollo para convertir una referencia y un guio
 
 ## Arquitectura actual en desarrollo
 
-- Asistente de guion: la app prepara un encargo y lo comparte con ChatGPT, Claude u otra IA instalada. La IA puede entrevistar al usuario pregunta a pregunta; el guion final se pega y aprueba en la app. No hay conexión API directa ni IA conversacional integrada dentro de la app.
+- Referencia creativa: el texto de descripción se incorpora a las instrucciones visuales de cada escena. El guion se introduce y aprueba manualmente; la app no genera el guion por sí sola ni comparte automáticamente con otra IA.
 - Aprobación explícita del guion antes de producir.
 - Selector de dirección visual: cinematográfico, anime, documental, 3D, acuarela y pixel art.
-- Generación de imágenes por escena con Stable Diffusion 1.5 mediante stable-diffusion.cpp (ARM64).
+- Generación de imágenes por escena con Stable Diffusion 1.5 mediante stable-diffusion.cpp (ARM64). Se adapta la composición del prompt a 9:16, 16:9 o 1:1.
 - Modelo descargado bajo demanda; no se incluye en el APK.
 - Narración española mediante Text-to-Speech del dispositivo cuando hay una voz española instalada.
 - Montaje MP4 con AndroidX Media3 Transformer.
 - Copia del vídeo a la galería del sistema, en Películas/AICreativeJ, y acciones para abrir o compartir.
-- Administración del modelo: estado instalado/no instalado, descarga bajo demanda y eliminación del archivo para liberar espacio.
+- Administración del modelo: estado instalado/no instalado, tamaño real del archivo, descarga bajo demanda y eliminación para liberar espacio.
+- División del guion en escenas de hasta 520 caracteres; se conserva el texto y se informa si supera el límite actual de 12 escenas, en lugar de omitir escenas silenciosamente.
 
 ## Modelo local
 
@@ -44,7 +45,7 @@ Más pasos o píxeles pueden consumir más RAM y tiempo; no garantizan mejores r
 
 Esta versión genera imágenes fijas distintas para las escenas y las monta como secuencia visual con narración. No es todavía un modelo de generación de vídeo fotograma a fotograma: no promete movimiento generativo de personajes, sincronización labial, música automática, efectos sonoros ni continuidad perfecta entre imágenes. Las futuras mejoras deben separar dirección creativa (gancho, historia y storyboard), animación/movimiento, audio (voz, música y efectos), efectos visuales y exportación. La memoria de aciertos y errores por estilo aún no está implementada.
 
-El selector de estilo configura los prompts visuales. La integración actual no depende de ChatGPT ni Claude por API y no cobra por generación; el modelo se descarga una vez. La calidad y velocidad de la imagen dependen del modelo elegido y del hardware.
+El selector de estilo y la referencia creativa configuran los prompts visuales. La división actual limita cada proyecto a 12 escenas para mantener acotado el coste de generación. La integración actual no depende de ChatGPT ni Claude por API y no cobra por generación; el modelo se descarga una vez. La calidad y velocidad de la imagen dependen del modelo elegido y del hardware.
 
 ## Compilación
 
