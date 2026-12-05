@@ -64,6 +64,7 @@ class VideoGenerator(private val context: Context) {
         resolution: String = "512 × 768",
         aspectRatio: String = "9:16",
         outputQuality: String = "720p",
+        cpuThreads: Int = Runtime.getRuntime().availableProcessors().coerceAtLeast(1),
         onStatus: (String) -> Unit,
         onProgress: (GenerationProgress) -> Unit,
         onComplete: (File) -> Unit,
@@ -131,7 +132,7 @@ class VideoGenerator(private val context: Context) {
                 }
                 postStatus(onStatus, preflightStatus)
                 postProgress(onProgress, GenerationProgress(0, "Cargando modelo · preparando motor", null))
-                val diffusion = NativeDiffusionGenerator(modelFile)
+                val diffusion = NativeDiffusionGenerator(modelFile, cpuThreads.coerceIn(1, Runtime.getRuntime().availableProcessors().coerceAtLeast(1)))
                 val sceneTimes = mutableListOf<Long>()
                 try {
                     val generatedScenes = mutableListOf<File>()
