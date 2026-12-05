@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.StatFs
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.media3.common.MediaItem
@@ -91,7 +92,20 @@ class VideoGenerator(private val context: Context) {
                     "640 × 960" -> 640 to 960
                     else -> 512 to 768
                 }
-                postStatus(onStatus, "Cargando el modelo visual en memoria…")
+                check(outputDir.isDirectory && outputDir.canWrite()) {
+                    "AICreativeJ no puede escribir en su carpeta de vídeos. Comprueba el almacenamiento disponible."
+                }
+                val availableBytes = StatFs(outputDir.absolutePath).availableBytes
+                val estimatedWorkspaceBytes = maxOf(
+                    384L * 1024L * 1024L,
+                    scenes.size.toLong() * dimensions.first * dimensions.second * 4L +
+                        128L * 1024L * 1024L
+                )
+                check(availableBytes >= estimatedWorkspaceBytes) {
+                    "Espacio insuficiente para generar con seguridad. Libera espacio e inténtalo de nuevo. " +
+                        "Disponible: ${formatStorage(availableBytes)}; recomendado antes de empezar: ${formatStorage(estimatedWorkspaceBytes)}."
+                }
+                postStatus(onStatus, "Almacenamiento comprobado. Cargando el modelo visual en memoria…")
                 postProgress(onProgress, GenerationProgress(0, "Cargando modelo · preparando motor", null))
                 val diffusion = NativeDiffusionGenerator(modelFile)
                 val sceneTimes = mutableListOf<Long>()
@@ -154,6 +168,12 @@ class VideoGenerator(private val context: Context) {
                 postError(onError, error.message ?: "No se pudieron generar las escenas.")
             }
         }.start()
+    }
+
+    private fun formatStorage(bytes: Long): String {
+        val gb = bytes / (1024.0 * 1024.0 * 1024.0)
+        return if (gb >= 1.0) String.format(Locale.ROOT, "%.2f GB", gb)
+        else String.format(Locale.ROOT, "%.0f MB", bytes / (1024.0 * 1024.0))
     }
 
     private fun buildVisualPrompt(title: String, scene: String, reference: String, style: VideoStyle, index: Int, total: Int, aspectRatio: String): String {
