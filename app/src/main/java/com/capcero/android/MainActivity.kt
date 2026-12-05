@@ -70,7 +70,7 @@ private fun CreativeStudio(activity: MainActivity) {
     var approved by remember { mutableStateOf(false) }
     var selectedStyle by remember { mutableStateOf(VideoStyle.CINEMATIC) }
     var styleExpanded by remember { mutableStateOf(false) }
-    var speed by remember { mutableStateOf(SpeedMode.values().firstOrNull { it.name == prefs.getString("speed", "BALANCED") } ?: SpeedMode.BALANCED) }
+    var speed by remember { mutableStateOf(SpeedMode.values().firstOrNull { it.name == prefs.getString("speed", "BALANCED") } ?: SpeedMode.MEDIUM) }
     var steps by remember { mutableFloatStateOf(prefs.getInt("steps", speed.steps).toFloat()) }
     var status by remember { mutableStateOf("Tus ideas, convertidas en historias visuales.") }
     var busy by remember { mutableStateOf(false) }
