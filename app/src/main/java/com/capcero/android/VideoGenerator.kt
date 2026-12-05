@@ -111,19 +111,25 @@ class VideoGenerator(private val context: Context) {
                     "Espacio insuficiente para generar con seguridad. Libera espacio e inténtalo de nuevo. " +
                         "Disponible: ${formatStorage(availableBytes)}; recomendado antes de empezar: ${formatStorage(estimatedWorkspaceBytes)}."
                 }
+                val preflightWarnings = mutableListOf<String>()
                 val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
                 val memoryInfo = ActivityManager.MemoryInfo()
                 activityManager.getMemoryInfo(memoryInfo)
                 if (memoryInfo.lowMemory) {
-                    postStatus(onStatus, "Aviso: Android indica que queda poca memoria libre. Cierra otras aplicaciones antes de continuar si notas lentitud.")
+                    preflightWarnings.add("Android indica que queda poca memoria libre; cerrar otras aplicaciones puede ayudar.")
                 }
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                     val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
                     if (powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
-                        postStatus(onStatus, "Aviso térmico: el dispositivo está muy caliente. Deja que se enfríe antes de una generación larga.")
+                        preflightWarnings.add("El dispositivo está muy caliente; conviene dejarlo enfriar antes de una generación larga.")
                     }
                 }
-                postStatus(onStatus, "Almacenamiento comprobado. Cargando el modelo visual en memoria…")
+                val preflightStatus = if (preflightWarnings.isEmpty()) {
+                    "Almacenamiento comprobado. Cargando el modelo visual en memoria…"
+                } else {
+                    "Aviso antes de generar: ${preflightWarnings.joinToString(" ")}"
+                }
+                postStatus(onStatus, preflightStatus)
                 postProgress(onProgress, GenerationProgress(0, "Cargando modelo · preparando motor", null))
                 val diffusion = NativeDiffusionGenerator(modelFile)
                 val sceneTimes = mutableListOf<Long>()
