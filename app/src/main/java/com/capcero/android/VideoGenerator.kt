@@ -77,13 +77,14 @@ class VideoGenerator(private val context: Context) {
         Thread {
             val outputDir = File(
                 context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir,
-                "CapCero"
+                "AICreativeJ"
             ).apply { mkdirs() }
             val jobId = UUID.randomUUID().toString()
             var sceneFiles: List<File> = emptyList()
             try {
                 val scenes = splitIntoScenes(script)
                 if (scenes.isEmpty()) error("No se han podido detectar escenas en el guion.")
+                if (scenes.size > 12) error("El guion se divide en ${scenes.size} escenas. Esta versión admite hasta 12 por vídeo; acorta o divide el guion para evitar que se omita contenido.")
                 val dimensions = when (resolution) {
                     "384 × 576" -> 384 to 576
                     "640 × 960" -> 640 to 960
@@ -97,7 +98,7 @@ class VideoGenerator(private val context: Context) {
                     sceneFiles = scenes.mapIndexed { index, scene ->
                         val started = System.currentTimeMillis()
                         postStatus(onStatus, "Generando imagen ${index + 1} de ${scenes.size} (${style.label})…")
-                        val prompt = buildVisualPrompt(title, scene, style, index, scenes.size)
+                        val prompt = buildVisualPrompt(title, scene, style, index, scenes.size, aspectRatio)
                         val bitmap = diffusion.generate(
                             prompt,
                             (prompt.hashCode().toLong() shl 1) xor index.toLong(),
@@ -154,10 +155,15 @@ class VideoGenerator(private val context: Context) {
         }.start()
     }
 
-    private fun buildVisualPrompt(title: String, scene: String, style: VideoStyle, index: Int, total: Int): String {
+    private fun buildVisualPrompt(title: String, scene: String, style: VideoStyle, index: Int, total: Int, aspectRatio: String): String {
         val cleanScene = scene.replace(Regex("[\\r\\n]+"), " ")
             .replace(Regex("\\s+"), " ").take(520)
-        return "${style.visualPrompt}, vertical portrait composition 2:3, story film frame, " +
+        val composition = when (aspectRatio) {
+            "16:9" -> "wide horizontal cinematic composition 16:9"
+            "1:1" -> "balanced square composition 1:1"
+            else -> "vertical portrait composition 9:16"
+        }
+        return "${style.visualPrompt}, $composition, story film frame, " +
             "visual scene ${index + 1} of $total from the story '${title.take(100)}': " +
             "$cleanScene. Clear subject, coherent environment, strong visual storytelling, " +
             "professional composition, no text, no subtitles, no captions, no watermark."
@@ -181,7 +187,7 @@ class VideoGenerator(private val context: Context) {
                 .map { it.joinToString(" ") }
                 .forEach { if (it.isNotBlank()) scenes.add(it) }
         }
-        return scenes.take(6).ifEmpty { listOf(script.take(520)) }
+        return scenes.ifEmpty { listOf(script.take(520)) }
     }
 
     private fun createNarrationAndExport(
@@ -246,7 +252,7 @@ class VideoGenerator(private val context: Context) {
     ) {
         mainHandler.post {
             onStatus(if (audioFile != null) "Montando vídeo y narración MP4…" else "Montando vídeo MP4…")
-            val output = File(outputDir, "CapCero_${jobId.take(8)}.mp4")
+            val output = File(outputDir, "AICreativeJ_${jobId.take(8)}.mp4")
             try {
                 val narrationDurationMs = audioFile?.let { file ->
                     runCatching {
