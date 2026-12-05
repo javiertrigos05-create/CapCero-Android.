@@ -61,3 +61,22 @@ Consulta `THIRD_PARTY_NOTICES.md` para los avisos del motor nativo.
 ## Identidad visual AICreativeJ
 - El icono oficial adjunto está integrado como icono adaptativo de Android (incluye variante redonda y recurso alternativo para versiones anteriores).
 - La cabecera de la aplicación reutiliza la misma ilustración como marca visual.
+
+
+## Estado de las funciones y límites del motor
+
+### Funciona en esta rama
+- Generación local de ilustraciones por escena mediante Stable Diffusion 1.5 GGUF en CPU ARM64.
+- Montaje MP4 con imágenes fijas, movimiento de cámara tipo Ken Burns y narración TTS de Android cuando el servicio de voz está disponible.
+- Exportación 540p, 720p o 1080p y formatos 9:16, 16:9 y 1:1. La resolución final amplía las imágenes generadas; no crea detalle nativo adicional.
+- Biblioteca local de MP4, acceso Abrir/Compartir y lista de proyectos recientes en Inicio.
+- Comprobación de espacio disponible, avisos de poca memoria/temperatura y validación del MP4 tras exportar.
+
+### No está implementado todavía
+- ChatGPT/Claude conectados: no hay cliente API ni OAuth en esta versión. Para activarlos se necesita elegir proveedor, autenticación autorizada y un sistema seguro de gestión de credenciales. No se deben incluir claves privadas dentro del APK.
+- Vídeo generativo real: el motor actual produce imágenes fijas; Ken Burns solo mueve la cámara sobre ellas. Se necesita integrar y probar un modelo de vídeo compatible con Android o un proveedor externo.
+- Generación persistente con servicio en primer plano, cancelación/reanudación fiable y notificaciones.
+- Aceleración GPU/NPU, descarga de capas a disco y estrategia efectiva de RAM. Los selectores de preferencia se guardan, pero aún no controlan el backend.
+- Aprendizaje automático de estilo y memoria de proyectos; la biblioteca guarda vídeos, no entrena ni aprende de ellos.
+
+No se debe interpretar el texto de interfaz, el roadmap o la presencia de una preferencia como prueba de que una integración pendiente ya funciona.
