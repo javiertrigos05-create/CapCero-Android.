@@ -19,7 +19,8 @@ enum class EngineVariant(
     val expectedSizeBytes: Long? = null,
     val expectedSha256: String? = null,
     val isTurbo: Boolean = false,
-    val isLcm: Boolean = false
+    val isLcm: Boolean = false,
+    val memoryNote: String = "Consumo de memoria por medir en dispositivo."
 ) {
     SD15_Q4(
         "Stable Diffusion 1.5 · Generalista",
@@ -27,7 +28,20 @@ enum class EngineVariant(
         "stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf",
         "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf",
         "1,57 GB",
-        "Motor generalista para escenas detalladas; el más equilibrado como primera opción."
+        "Motor generalista para escenas detalladas; menor tamaño de pesos para ahorrar almacenamiento y memoria."
+    ),
+    SD15_Q8(
+        "Stable Diffusion 1.5 · Más precisión",
+        "Q8_0",
+        "stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf",
+        "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf",
+        "≈ 1,76 GB",
+        "Misma familia que SD 1.5 compacto, con cuantización menos agresiva. Puede conservar mejor precisión; la mejora visual real depende del prompt y debe comprobarse.",
+        null,
+        null,
+        false,
+        false,
+        "Impacto de pesos en memoria superior al Q4; pico total aún no medido."
     ),
     DREAMSHAPER_LCM_Q4(
         "DreamShaper LCM · Realista rápido",
@@ -50,7 +64,9 @@ enum class EngineVariant(
         "Modelo destilado diferente, pensado para generar en muy pocos pasos. Prioriza rapidez sobre el detalle máximo.",
         1_847_909_248L,
         "d069ef2b2d3d5c2465662d706c242a1016db56163c109bd7e3008a94cdd00359",
-        true
+        true,
+        false,
+        "Pesos más grandes que Q4; el pico de RAM depende también de resolución y buffers."
     )
 }
 
